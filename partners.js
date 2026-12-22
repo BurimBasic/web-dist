@@ -3,7 +3,7 @@ localize();
 document.title=en?'NoStore for stores':'NoStore для магазинов';
 import {qr} from './qr.js';
 const $=s=>document.querySelector(s),store=$('#store'),stats=$('#stats');
-const {catalog,directory,stores,origin,root,offers}=await (await fetch('/web-dist/catalog.json')).json();
+const {catalog,directory,stores,origin,root,offers}=await (await fetch('/catalog.json')).json();
 const isLocal=origin.startsWith('http:');
 $('#local').hidden=!isLocal;
 for(const [id,title] of Object.entries(stores))store.add(new Option(en?title.replace('Пилот · Точка','Pilot · Store'):title,id));
@@ -14,7 +14,7 @@ async function refresh(){
  const ticket=++seq;
  stats.textContent=(en?'Loading…':'Загрузка…');
  try{
-  const res=await fetch('/web-dist/stats',{method:'POST',body:new URLSearchParams({store:store.value,key:$('#access input').value})});
+  const res=await fetch('/stats',{method:'POST',body:new URLSearchParams({store:store.value,key:$('#access input').value})});
   if(ticket!==seq)return;
   if(!res.ok){$('#access').hidden=res.status!==403;stats.textContent=res.status===403?(en?'Enter the store key.':'Нужен ключ этой точки.'):(en?'Statistics unavailable.':'Статистика недоступна.');return}
   const rows=await res.json();if(ticket!==seq)return;

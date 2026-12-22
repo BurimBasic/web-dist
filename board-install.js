@@ -1,13 +1,13 @@
-import {metric} from '/web-dist/install.js';
+import {metric} from '/install.js';
 if(window.top===window){
  const button=document.querySelector('#install-board');
- if('serviceWorker' in navigator)navigator.serviceWorker.register('/web-dist/sw.js',{updateViaCache:'none'}).catch(()=>{});
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});
  const ru=/^ru\b/i.test(document.documentElement.lang);
  const label=ru?'На экран Домой':'Add to Home Screen';
  button.textContent=label;
  if(document.referrer.startsWith(location.origin+'/')){
   const back=document.createElement('a');
-  back.textContent='‹ NoStore';back.href='/web-dist/#launch';
+  back.textContent='‹ NoStore';back.href='/#launch';
   back.style.cssText='font:600 16px system-ui;color:#075cc6;background:white;padding:13px;text-decoration:none';
   back.onclick=e=>{if(history.length>1){e.preventDefault();history.back()}};
   button.before(back);

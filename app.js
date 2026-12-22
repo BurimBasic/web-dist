@@ -5,8 +5,8 @@ const $=s=>document.querySelector(s), L=(ru,eng)=>en?eng:ru;
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 
 const board='web-85794320b9', diagrams='web-b829fabaec';
-const scopedId=location.pathname==='/web-dist/studio/product'?board:location.pathname.match(/^\/run\/(web-[0-9a-f]{10})\/product$/)?.[1];
-const pack='nostore-board-1',entry='/web-dist/studio/board';
+const scopedId=location.pathname==='/studio/product'?board:location.pathname.match(/^\/run\/(web-[0-9a-f]{10})\/product$/)?.[1];
+const pack='nostore-board-1',entry='/studio/board';
 const paths={
  share:'M12 15V2m-5 5 5-5 5 5M7 10H4v12h16V10h-3',
  blocked:'M3 3l18 18M9 5l3-2 9 8v5M5 10l-2 2h2v8h10M10 20v-5h3',
@@ -187,7 +187,7 @@ async function library(token){
   try{
    const found=new Map();
    for(let i=0;i<ids.length;i+=24){
-    const data=await request('/web-dist/api/v1/apps?'+new URLSearchParams({ids:ids.slice(i,i+24).join(','),limit:24}));
+    const data=await request('/api/v1/apps?'+new URLSearchParams({ids:ids.slice(i,i+24).join(','),limit:24}));
     for(const a of data.apps)found.set(a.id,a);
    }
    rows=ids.map(id=>found.get(id)).filter(Boolean);
@@ -201,7 +201,7 @@ async function library(token){
   screen.append(empty);
  }else section('',rows);
 }
-if('serviceWorker' in navigator&&'caches' in window)navigator.serviceWorker.register('/web-dist/sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).catch(()=>null);
+if('serviceWorker' in navigator&&'caches' in window)navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).catch(()=>null);
 function record(path,params={}){fetch('https://api.nostore.store/'+path,{method:'POST',body:new URLSearchParams({store,...params}),keepalive:true}).catch(()=>{})}
 async function request(path,opts){
  const r=await fetch(path,opts);if(!r.ok)throw Error('offline');return r.json();
@@ -209,13 +209,13 @@ async function request(path,opts){
 async function fetchCatalog(){
  const full=new AbortController(),timer=setTimeout(()=>full.abort(),12000);
  try{
-  const data=await request('/web-dist/catalog.json',{signal:full.signal,cache:'no-store'});
+  const data=await request('/catalog.json',{signal:full.signal,cache:'no-store'});
   if(!data.offline)return data;
  }catch{}finally{clearTimeout(timer)}
  const split=new AbortController(),deadline=setTimeout(()=>split.abort(),60000);
  try{
   const get=async index=>{
-   const r=await fetch('/web-dist/catalog.json?part='+index,{signal:split.signal,cache:'no-store'});
+   const r=await fetch('/catalog.json?part='+index,{signal:split.signal,cache:'no-store'});
    if(!r.ok)throw Error('catalog part unavailable');
    const count=Number(r.headers.get('X-NoStore-Catalog-Parts')),version=r.headers.get('X-NoStore-Catalog-Version');
    const bytes=new Uint8Array(await r.arrayBuffer());
@@ -249,7 +249,7 @@ async function loadCatalog(){
 }
 async function valid(a){
  if(offline)return false;
- try{return (await request('/web-dist/api/v1/apps/'+encodeURIComponent(a.id))).url===a.url}
+ try{return (await request('/api/v1/apps/'+encodeURIComponent(a.id))).url===a.url}
  catch{return false}
 }
 const copy={
@@ -271,7 +271,7 @@ const local=a=>a.id===board&&!!config.studio;
 const inside=a=>local(a)||Object.hasOwn(config.screens||{},a.id);
 function badge(a,cls='icon'){
  if(!config.brands.includes(a.id)){let x=el('span',cls+' fallback');x.innerHTML=svg(a.category==='Игры'?'games':'home');return x}
- let im=el('img',cls);im.src='/web-dist/brand/'+a.id+'.png';im.alt='';im.loading='lazy';return im;
+ let im=el('img',cls);im.src='/brand/'+a.id+'.png';im.alt='';im.loading='lazy';return im;
 }
 const installation=new Set();
 let appPrompt;
@@ -298,7 +298,7 @@ function modeFor(a){
 }
 function productHref(a){
  if(inside(a)&&!offline&&!config.dynamic){
-  return local(a)?'/web-dist/studio/product':'/web-dist/run/'+a.id+'/web-dist/product';
+  return local(a)?'/studio/product':'/run/'+a.id+'/product';
  }
  return '#app/'+a.id;
 }
@@ -356,7 +356,7 @@ async function localProfile(ids,includeCompanion){
  const clips=(await Promise.all(apps.map(async a=>{
   const url=new URL(a.url,location.href);
   if(!['https:','http:'].includes(url.protocol))throw Error('Invalid app URL');
-  const path=a.id==='nostore'?'/web-dist/icons/nostore.png':config.catalog.some(x=>x.id===a.id)?'/web-dist/icons/'+a.id+'.png':'/web-dist/brand/'+a.id+'.png';
+  const path=a.id==='nostore'?'/icons/nostore.png':config.catalog.some(x=>x.id===a.id)?'/icons/'+a.id+'.png':'/brand/'+a.id+'.png';
   const response=await fetch(path,{signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw Error('Icon unavailable: '+a.id);
   const bytes=new Uint8Array(await response.arrayBuffer());
@@ -393,7 +393,7 @@ function profilePicker(a){
   const picks=[...selected].map(id=>clipApps.get(id));
   const companion=config.companion&&(!config.localProfiles||companionCheck.checked)?config.root:null;
   const icons=picks.slice(0,companion?4:5).map(x=>badge(x));
-  if(companion){const icon=el('img','icon');icon.src='/web-dist/icons/nostore.png';icon.alt='';icons.unshift(icon)}
+  if(companion){const icon=el('img','icon');icon.src='/icons/nostore.png';icon.alt='';icons.unshift(icon)}
   dock.replaceChildren(...icons);
   if(picks.length+(companion?1:0)>5)dock.append(el('b','', '+'+(picks.length+(companion?1:0)-5)));
   summary.textContent=picks.length?[...(companion?[companion.name]:[]),...picks.map(x=>x.name)].join(' · '):L('Выберите приложения','Choose apps');
@@ -627,7 +627,7 @@ const audiences=new Map();
 async function audience(code){
  if(code==='GLOBAL')return {rows:items};
  if(!audiences.has(code)){
-  const pending=request('/web-dist/api/v1/rankings/'+code).catch(err=>{audiences.delete(code);throw err});
+  const pending=request('/api/v1/rankings/'+code).catch(err=>{audiences.delete(code);throw err});
   audiences.set(code,pending);
  }
  const {entries,asOf}=await audiences.get(code);
@@ -693,7 +693,7 @@ function browse(games,token,retained){
   let rows,next,asOf;
   try{
    if(config.dynamic){
-    const data=await request('/web-dist/api/v1/apps?'+new URLSearchParams({country,sort:'popular',category:cat==='Все'?'':cat,q,cursor,lang:en?'en':'ru',limit:40}));
+    const data=await request('/api/v1/apps?'+new URLSearchParams({country,sort:'popular',category:cat==='Все'?'':cat,q,cursor,lang:en?'en':'ru',limit:40}));
     rows=data.apps;next=data.cursor;
     if(!choices.childElementCount)chips(items);
    }else{
@@ -726,7 +726,7 @@ function browse(games,token,retained){
   }
   if(next)results.append(btn(L('Ещё','More'),e=>{e.currentTarget.remove();update(next)},'glass action'));
  }
- if(config.dynamic)request('/web-dist/api/v1/regions').then(data=>setRegions(data.regions)).catch(()=>{});
+ if(config.dynamic)request('/api/v1/regions').then(data=>setRegions(data.regions)).catch(()=>{});
  else if(config.countries?.length)setRegions(config.countries);
  sel.onchange=()=>{country=sel.value;save('region',country);update()};
  let delay;
@@ -736,7 +736,7 @@ function browse(games,token,retained){
 }
 function product(a){
  document.title=scopedId?a.name:a.name+' · NoStore';
- const back=btn(L('Назад','Back'),()=>{if(history.state?.from||(scopedId&&document.referrer.startsWith(location.origin+'/')))history.back();else location.assign('/web-dist/#home')},'back');
+ const back=btn(L('Назад','Back'),()=>{if(history.state?.from||(scopedId&&document.referrer.startsWith(location.origin+'/')))history.back();else location.assign('/#home')},'back');
  back.insertAdjacentHTML('afterbegin',svg('back'));
  const bar=el('div','bar');bar.append(back,favorite(a));screen.append(bar);
  const top=el('section','product'),info=el('div','meta');
@@ -761,7 +761,7 @@ function shareTest(){
  const diag=el('div','options');screen.append(diag,report);
  for(const id of ['web-9a9d50ec86','web-873756fbe9']){
   const a=by(id);if(!a||!inside(a))continue;
-  const data={title:a.name,url:location.origin+'/web-dist/run/'+id+'/'};
+  const data={title:a.name,url:location.origin+'/run/'+id+'/'};
   const b=btn(a.name,async()=>{
    try{
     if(!navigator.share||(navigator.canShare&&!navigator.canShare(data)))throw Error('Unsupported');
@@ -789,7 +789,7 @@ async function render(translate=false){
  }else if(page==='test-share')shareTest();
  else if(page==='app'){
   let a=by(id);
-  if(!a&&config.dynamic&&/^[a-z0-9-]+$/.test(id))try{a=await request('/web-dist/api/v1/apps/'+id)}catch{}
+  if(!a&&config.dynamic&&/^[a-z0-9-]+$/.test(id))try{a=await request('/api/v1/apps/'+id)}catch{}
   if(token!==view)return;
   if(a)product(a);else screen.append(el('p','',unavailable));
  }else if(page==='launch')quickLaunch();
@@ -818,7 +818,7 @@ async function init(first){
   const shop=new URLSearchParams(location.search).get('s');
   if(Object.hasOwn(config.stores,shop)){store=shop;if(first)record('visit')}
   if(config.dynamic){
-   try{const r=await request('/web-dist/api/v1/apps?limit=60&country='+encodeURIComponent(country));items=r.apps}catch{}
+   try{const r=await request('/api/v1/apps?limit=60&country='+encodeURIComponent(country));items=r.apps}catch{}
   }
  }catch(error){
   console.error('NoStore catalog initialization failed',error);

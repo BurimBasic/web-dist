@@ -21,7 +21,7 @@ function notify(text){
 function el(tag,text=''){
  const e=document.createElement(tag);e.textContent=text;return e;
 }
-if('serviceWorker' in navigator)navigator.serviceWorker.register('/web-dist/sw.js',{updateViaCache:'none'}).catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});
 if(!standalone&&window.top===window){
  // Запрос привязан к манифесту открытого документа, без подмены на NoStore.
  install.textContent=L('На экран Домой','Add to Home Screen');
@@ -116,7 +116,7 @@ function reader(){
   }
   section.classList.add('active');input.blur();results.replaceChildren(el('p',L('Поиск…','Searching…')));
   try{
-   const res=await fetch(origin+'/web-dist/w/api.php?'+new URLSearchParams(params),{
+   const res=await fetch(origin+'/w/api.php?'+new URLSearchParams(params),{
     credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal
    });
    if(!res.ok)throw Error();
@@ -126,7 +126,7 @@ function reader(){
    results.replaceChildren();
    for(const row of rows.sort((a,b)=>(a.index||0)-(b.index||0))){
     const title=kind==='data'?row.label||row.id:row.title;
-    const dest=kind==='data'?origin+'/web-dist/wiki/'+encodeURIComponent(row.id):origin+'/?curid='+Number(row.pageid);
+    const dest=kind==='data'?origin+'/wiki/'+encodeURIComponent(row.id):origin+'/?curid='+Number(row.pageid);
     const card=el('article');
     const url=row.imageinfo?.[0]?.thumburl;
     if(url&&new URL(url).origin==='https://upload.wikimedia.org'){
@@ -144,7 +144,7 @@ function reader(){
        more.disabled=true;
        try{
         const params=new URLSearchParams({action:'query',pageids:row.pageid,prop:'extracts',explaintext:1,format:'json',formatversion:2,origin:'*'});
-        const res=await fetch(origin+'/web-dist/w/api.php?'+params,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)});
+        const res=await fetch(origin+'/w/api.php?'+params,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)});
         const content=(await res.json()).query?.pages?.[0]?.extract;
         if(!content)throw Error();
         article.textContent=content;
