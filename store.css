@@ -365,3 +365,7 @@ nav [aria-current=page]{background:#387dff18}
 .source{display:block;font-size:.825rem;margin:12px 0;line-height:1.75}
 .source a{color:var(--blue)}
 @supports not (field-sizing:content){.country{width:min(55vw,19rem)}}
+
+/* Companion is a standalone option, not a catalog row. */
+.picker form > label{border:0;background:none;box-shadow:none;border-radius:0;min-height:36px}
+.picker form > label:has(:checked){background:none;border-radius:0}
