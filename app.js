@@ -347,6 +347,21 @@ const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform===
 let clipApps=new Map();
 const canProfile=a=>apple&&!offline&&config.profiles&&clipApps.get(a.id)?.url===a.url;
 let issuing=false;
+function localProfile(ids){
+ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+ const str=(k,v)=>'<key>'+k+'</key><string>'+esc(v)+'</string>';
+ const payload=(type,name,id)=>str('PayloadType',type)+str('PayloadDisplayName',name)+str('PayloadIdentifier',id)+str('PayloadUUID',crypto.randomUUID())+'<key>PayloadVersion</key><integer>1</integer>';
+ const apps=ids.map(id=>clipApps.get(id));
+ if(config.companion)apps.unshift({id:'nostore',name:'NoStore',url:new URL('./',location.href).href.split(/[?#]/)[0]});
+ const clips=apps.map(a=>{
+  const url=new URL(a.url,location.href);
+  if(!['https:','http:'].includes(url.protocol))throw Error('Invalid app URL');
+  return '<dict>'+payload('com.apple.webClip.managed',a.name,'store.nostore.local.'+a.id)+str('Label',a.name)+str('URL',url.href)+'<key>IsRemovable</key><true/><key>FullScreen</key><true/></dict>';
+ }).join('');
+ const xml='<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>'+payload('Configuration','NoStore','store.nostore.local.'+ids.slice().sort().join('.'))+'<key>PayloadContent</key><array>'+clips+'</array></dict></plist>';
+ const url=URL.createObjectURL(new Blob([xml],{type:'application/x-apple-aspen-config'}));
+ const link=document.createElement('a');link.href=url;link.download='NoStore.mobileconfig';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
 function profilePicker(a){
  if(issuing)return;
  const dialog=el('dialog','picker'),form=el('form'),list=el('div','choices'),summary=el('p'),note=el('p','sub');
@@ -393,6 +408,7 @@ function profilePicker(a){
  dialog.onclose=()=>{if(!issuing)metric('profile-cancelled');dialog.remove()};
  form.onsubmit=e=>{
   if(issuing||!selected.size){e.preventDefault();return}
+  if(config.localProfiles){e.preventDefault();try{localProfile([...selected]);note.textContent=L('Откройте загруженный профиль и подтвердите установку в Настройках.','Open the downloaded profile and confirm installation in Settings.')}catch(err){console.error(err);note.textContent=L('Не удалось создать профиль','Could not create profile')}return}
   // Keep the summary in sync with the submitted IDs while awaiting the receipt.
   for(const field of list.querySelectorAll('input'))field.disabled=true;
   search.disabled=true;
