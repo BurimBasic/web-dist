@@ -1,0 +1,12 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NoStore для магазинов</title><link rel="icon" href="/web-dist/icons/nostore.png"><link rel="stylesheet" href="/web-dist/style.css"><script type="module" src="/web-dist/partners.js"></script></head>
+<body class="partners"><main><header><a class="brand" href="/">No<span>Store</span></a><a href="/">Каталог</a></header>
+<div class="business"><div class="manager"><h1>Для магазинов</h1><p>Выберите торговую точку и распечатайте карточку. Покупатель сканирует QR-код камерой iPhone и выбирает сервисы самостоятельно.</p>
+<label for="store">Торговая точка</label><select id="store"></select>
+<p id="local" hidden>Локальный просмотр. Адрес доступен только на этом компьютере. Для проверки камерой нужен опубликованный сайт.</p>
+<div class="actions"><button id="print" class="primary">Печать карточки</button><a id="save">Скачать QR</a></div>
+<section><h2>Статистика точки</h2><p>За всё время. Считаем выдачи файлов, включая повторы. Установку на iPhone подтвердить нельзя.</p>
+<form hidden id="access"><label>Ключ точки<input autocomplete="off" type="password" maxlength="128"></label><button class="link">Показать</button></form>
+<div id="stats" aria-live="polite"></div><button id="refresh" class="link">Обновить</button></section></div>
+<article class="card"><div class="brand">No<span>Store</span></div><h2>Приложения<br>на экране iPhone</h2>
+<img id="qr" alt="QR-код магазина"><strong>Наведите камеру iPhone</strong><p>Откройте ссылку в Safari и выберите приложения. Бесплатно.</p><a id="target"></a><small id="point"></small></article></div></main></body></html>
