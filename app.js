@@ -347,17 +347,24 @@ const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform===
 let clipApps=new Map();
 const canProfile=a=>apple&&!offline&&config.profiles&&clipApps.get(a.id)?.url===a.url;
 let issuing=false;
-function localProfile(ids){
+async function localProfile(ids,includeCompanion){
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
  const str=(k,v)=>'<key>'+k+'</key><string>'+esc(v)+'</string>';
- const payload=(type,name,id)=>str('PayloadType',type)+str('PayloadDisplayName',name)+str('PayloadIdentifier',id)+str('PayloadUUID',crypto.randomUUID())+'<key>PayloadVersion</key><integer>1</integer>';
+ const payload=(type,name,id)=>str('PayloadType',type)+str('PayloadDisplayName',name)+str('PayloadIdentifier',id)+str('PayloadUUID',crypto.randomUUID().toUpperCase())+'<key>PayloadVersion</key><integer>1</integer>';
  const apps=ids.map(id=>clipApps.get(id));
- if(config.companion)apps.unshift({id:'nostore',name:'NoStore',url:new URL('./',location.href).href.split(/[?#]/)[0]});
- const clips=apps.map(a=>{
+ if(includeCompanion)apps.unshift({id:'nostore',name:'NoStore',url:new URL('./',location.href).href.split(/[?#]/)[0]});
+ const clips=(await Promise.all(apps.map(async a=>{
   const url=new URL(a.url,location.href);
   if(!['https:','http:'].includes(url.protocol))throw Error('Invalid app URL');
-  return '<dict>'+payload('com.apple.webClip.managed',a.name,'store.nostore.local.'+a.id)+str('Label',a.name)+str('URL',url.href)+'<key>IsRemovable</key><true/><key>FullScreen</key><true/></dict>';
- }).join('');
+  const path=a.id==='nostore'?'/web-dist/icons/nostore.png':config.catalog.some(x=>x.id===a.id)?'/web-dist/icons/'+a.id+'.png':'/web-dist/brand/'+a.id+'.png';
+  const response=await fetch(path,{signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw Error('Icon unavailable: '+a.id);
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  if(bytes.length<8||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)throw Error('Invalid PNG: '+a.id);
+  let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  const icon='<key>Icon</key><data>'+btoa(binary)+'</data><key>Precomposed</key><true/>';
+  return '<dict>'+payload('com.apple.webClip.managed',a.name,'store.nostore.local.'+a.id)+str('Label',a.name)+str('URL',url.href)+'<key>IsRemovable</key><true/><key>FullScreen</key><true/>'+icon+'</dict>';
+ }))).join('');
  const xml='<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>'+payload('Configuration','NoStore','store.nostore.local.'+ids.slice().sort().join('.'))+'<key>PayloadContent</key><array>'+clips+'</array></dict></plist>';
  const url=URL.createObjectURL(new Blob([xml],{type:'application/x-apple-aspen-config'}));
  const link=document.createElement('a');link.href=url;link.download='NoStore.mobileconfig';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -369,6 +376,11 @@ function profilePicker(a){
  const title=el('h2','',L('Установка','Install apps'));title.id='set-title';
  form.method='post';form.action='https://api.nostore.store/verni.mobileconfig';
  const selected=new Set([a.id]);
+ const companionCheck=el('input');companionCheck.type='checkbox';
+ let companionRequested=false;try{companionRequested=localStorage.getItem('nostore-companion-requested')==='1'}catch{}
+ companionCheck.checked=!!config.companion&&!companionRequested&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
+ const companionRow=el('label');companionRow.append(companionCheck,L('Добавить NoStore','Add NoStore'));
+ companionCheck.onchange=()=>sync();
  const dock=el('div','dock');dock.setAttribute('aria-hidden','true');
  summary.setAttribute('aria-live','polite');
  const cancel=btn(L('Отмена','Cancel'),()=>dialog.close(),'glass action');
@@ -379,7 +391,7 @@ function profilePicker(a){
  function sync(){
   submit.disabled=!selected.size;
   const picks=[...selected].map(id=>clipApps.get(id));
-  const companion=config.companion?config.root:null;
+  const companion=config.companion&&(!config.localProfiles||companionCheck.checked)?config.root:null;
   const icons=picks.slice(0,companion?4:5).map(x=>badge(x));
   if(companion){const icon=el('img','icon');icon.src='/web-dist/icons/nostore.png';icon.alt='';icons.unshift(icon)}
   dock.replaceChildren(...icons);
@@ -403,12 +415,12 @@ function profilePicker(a){
   list.replaceChildren(fragment);list.scrollTop=0;
  }
  search.oninput=showChoices;showChoices();
- note.textContent=(config.companion?L('NoStore тоже будет установлен. ','NoStore will also be installed. '):'')+L('Профиль без подписи. Подтвердите в Настройках. Тот же набор обновится, в разных возможны дубли.','Unsigned profile. Confirm in Settings. The same set updates in place. Other sets may duplicate icons.');
- summary.className='clip-summary';sync();form.append(title,dock,summary,note,bar,search,list);dialog.append(form);document.body.append(dialog);
+ note.textContent=(config.companion&&!config.localProfiles?L('NoStore тоже будет установлен. ','NoStore will also be installed. '):'')+L('Профиль без подписи. Подтвердите в Настройках. Тот же набор обновится, в разных возможны дубли.','Unsigned profile. Confirm in Settings. The same set updates in place. Other sets may duplicate icons.');
+ summary.className='clip-summary';sync();form.append(title,dock,summary,note,bar,search,list);if(config.localProfiles&&config.companion)form.insertBefore(companionRow,bar);dialog.append(form);document.body.append(dialog);
  dialog.onclose=()=>{if(!issuing)metric('profile-cancelled');dialog.remove()};
- form.onsubmit=e=>{
+ form.onsubmit=async e=>{
   if(issuing||!selected.size){e.preventDefault();return}
-  if(config.localProfiles){e.preventDefault();try{localProfile([...selected]);note.textContent=L('Откройте загруженный профиль и подтвердите установку в Настройках.','Open the downloaded profile and confirm installation in Settings.')}catch(err){console.error(err);note.textContent=L('Не удалось создать профиль','Could not create profile')}return}
+  if(config.localProfiles){e.preventDefault();issuing=true;submit.disabled=true;try{await localProfile([...selected],companionCheck.checked);if(companionCheck.checked){try{localStorage.setItem('nostore-companion-requested','1')}catch{}companionCheck.checked=false;sync()}note.textContent=L('Откройте загруженный профиль и подтвердите установку в Настройках.','Open the downloaded profile and confirm installation in Settings.')}catch(err){console.error(err);note.textContent=L('Не удалось создать профиль','Could not create profile')}finally{issuing=false;submit.disabled=!selected.size}return}
   // Keep the summary in sync with the submitted IDs while awaiting the receipt.
   for(const field of list.querySelectorAll('input'))field.disabled=true;
   search.disabled=true;
