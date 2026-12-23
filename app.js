@@ -348,6 +348,13 @@ let clipApps=new Map();
 const canProfile=a=>apple&&!offline&&config.profiles&&clipApps.get(a.id)?.url===a.url;
 let issuing=false;
 async function localProfile(ids,includeCompanion){
+ const file=ids[0]+(includeCompanion?'-with-nostore':'')+'.mobileconfig';
+ if(ids.length===1&&config.signedProfiles?.includes(file)){
+  const response=await fetch('/profiles/'+file,{signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw Error('Signed profile unavailable');
+  const url=URL.createObjectURL(new Blob([await response.arrayBuffer()],{type:'application/x-apple-aspen-config'}));
+  const link=document.createElement('a');link.href=url;link.download='NoStore.mobileconfig';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return;
+ }
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
  const str=(k,v)=>'<key>'+k+'</key><string>'+esc(v)+'</string>';
  const payload=(type,name,id)=>str('PayloadType',type)+str('PayloadDisplayName',name)+str('PayloadIdentifier',id)+str('PayloadUUID',crypto.randomUUID().toUpperCase())+'<key>PayloadVersion</key><integer>1</integer>';
