@@ -13,7 +13,7 @@ const labels={
  'За всё время. Считаем выдачи файлов, включая повторы. Установку на iPhone подтвердить нельзя.':'All time. Downloads include repeats. Installation cannot be confirmed.',
  'Наведите камеру iPhone':'Scan with your iPhone','Откройте ссылку в Safari и выберите приложения. Бесплатно.':'Open in Safari and select your apps for free.',
 
- 'Витрина':'Browse','Игры':'Games','Мои':'My apps','Разделы':'Sections','NoStore, главная':'NoStore home',
+ 'Витрина':'Browse','Игры':'Games','Аркадные автоматы':'Arcade games','Мои':'My apps','Разделы':'Sections','NoStore, главная':'NoStore home',
  'Поиск':'Search','Поиск сервисов':'Search services','Сменить тему':'Change theme','Повторить':'Retry',
  'Не удалось открыть каталог.':'Could not load catalog.','Как добавить':'How to add','Категории':'Categories',
  'Выберите сервисы':'Select services','Ничего не найдено.':'No results.','Показать все':'Show all','Показать ещё':'Show more',
@@ -58,3 +58,17 @@ export function localize(){
 
 
 }
+
+export const copy={
+ 'Excalidraw':['Доска для набросков','Sketchboard','Рисуйте от руки, соединяйте фигуры стрелками и сохраняйте схемы. Последний холст остаётся в этом браузере.','Draw, connect shapes and export diagrams. Your last canvas stays in this browser.'],
+ 'Photopea':['Редактор фото и PSD','Photo & PSD editor','Обрезайте фотографии, работайте со слоями и экспортируйте результат в PNG или JPG.','Crop photos, edit layers and export PNG or JPG.'],
+ 'draw.io':['Схемы и диаграммы','Flowcharts & diagrams','Соберите блок-схему или карту проекта. Последняя схема хранится в браузере.','Build a flowchart or a project map. The last diagram is stored in this browser.'],
+ 'MAX':['Сообщения и звонки','Messages and calls'],
+ 'WhatsApp':['Чаты и звонки','Chats and calls'],
+ 'Telegram':['Чаты и каналы','Chats and channels','Читайте каналы, отправляйте сообщения и файлы в Telegram Web.','Read channels, send messages and files on Telegram Web.'],
+ 'YouTube':['Видео и трансляции','Video & live streams','Смотрите ролики, находите каналы и собирайте плейлисты.','Watch videos, follow channels and make playlists.'],
+ 'ChatGPT':['ИИ-помощник','AI assistant','Задавайте вопросы, разбирайте документы и работайте с текстом.','Ask questions, analyze documents and draft text.'],
+ '2ГИС':['Карты и маршруты','Maps and routes'],
+ 'Chess.com':['Шахматы онлайн','Online chess'],
+ 'Sudoku':['Числовые головоломки','Number puzzles']
+};

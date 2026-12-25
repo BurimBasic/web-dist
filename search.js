@@ -51,6 +51,12 @@ function matchScore(r,q,words){
  if(words.every(w=>f.all.some(a=>a.includes(w))))return 7;
  return Infinity;
 }
+export const arcadeGames=rows=>rows.filter(r=>r.category==='Игры'&&r.subcategory==='Аркадные автоматы');
+// Editorial arcade games are available in every country but never assigned a traffic rank.
+export function withArcadeGames(rows,catalog){
+ const seen=new Set(rows.map(a=>a.id));
+ return [...rows,...arcadeGames(catalog).filter(a=>!seen.has(a.id))];
+}
 export function lookup(rows,term,category='Все'){
  const scope=category==='Все'?rows:rows.filter(r=>r.category===category);
  let text=term.normalize('NFKC').trim().toLowerCase();

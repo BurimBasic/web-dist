@@ -1,6 +1,6 @@
-import {targetFor,installMode,requestInstall,metric} from './install.js?v=eac35782ce33c34a';
-import {lookup} from './search.js?v=eac35782ce33c34a';
-import {en,t,pref,setLanguage} from './i18n.js?v=eac35782ce33c34a';
+import {targetFor,installMode,requestInstall,metric} from './install.js?v=988b4cbd922978d7';
+import {lookup,arcadeGames,withArcadeGames} from './search.js?v=988b4cbd922978d7';
+import {en,t,pref,setLanguage,copy} from './i18n.js?v=988b4cbd922978d7';
 const $=s=>document.querySelector(s), L=(ru,eng)=>en?eng:ru;
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 
@@ -261,21 +261,8 @@ async function valid(a){
  try{return (await request('/api/v1/apps/'+encodeURIComponent(a.id))).url===a.url}
  catch{return false}
 }
-const copy={
- 'Excalidraw':['Доска для набросков','Sketchboard','Рисуйте от руки, соединяйте фигуры стрелками и сохраняйте схемы. Последний холст остаётся в этом браузере.','Draw, connect shapes and export diagrams. Your last canvas stays in this browser.'],
- 'Photopea':['Редактор фото и PSD','Photo & PSD editor','Обрезайте фотографии, работайте со слоями и экспортируйте результат в PNG или JPG.','Crop photos, edit layers and export PNG or JPG.'],
- 'draw.io':['Схемы и диаграммы','Flowcharts & diagrams','Соберите блок-схему или карту проекта. Последняя схема хранится в браузере.','Build a flowchart or a project map. The last diagram is stored in this browser.'],
- 'MAX':['Сообщения и звонки','Messages and calls'],
- 'WhatsApp':['Чаты и звонки','Chats and calls'],
- 'Telegram':['Чаты и каналы','Chats and channels','Читайте каналы, отправляйте сообщения и файлы в Telegram Web.','Read channels, send messages and files on Telegram Web.'],
- 'YouTube':['Видео и трансляции','Video & live streams','Смотрите ролики, находите каналы и собирайте плейлисты.','Watch videos, follow channels and make playlists.'],
- 'ChatGPT':['ИИ-помощник','AI assistant','Задавайте вопросы, разбирайте документы и работайте с текстом.','Ask questions, analyze documents and draft text.'],
- '2ГИС':['Карты и маршруты','Maps and routes'],
- 'Chess.com':['Шахматы онлайн','Online chess'],
- 'Sudoku':['Числовые головоломки','Number puzzles']
-};
 const host=a=>new URL(a.url).hostname.replace(/^www\./,'');
-const tagline=a=>config.screens?.[a.id]?.[+en]||copy[a.name]?.[+en]||(!en&&a.summary)||t(a.category);
+const tagline=a=>config.screens?.[a.id]?.[+en]||copy[a.name]?.[+en]||((!en||a.subcategory)&&a.summary)||t(a.category);
 const local=a=>a.id===board&&!!config.studio;
 const inside=a=>local(a)||Object.hasOwn(config.screens||{},a.id);
 function badge(a,cls='icon'){
@@ -678,7 +665,12 @@ async function home(selected=null){
   if(selected){
    const displayed=selected==='Все'?rows:rows.filter(a=>a.category===selected);
    const title=el('h1','category-heading',t(selected));title.append(el('span','sub',' · '+displayed.length));slot.append(title);
-   section('',displayed,slot);
+   if(selected==='Игры'&&arcadeGames(items).length){
+    const sub=el('div','chips home-chips');sub.append(link(t('Аркадные автоматы'),'#games/arcade','glass category-chip'));slot.append(sub);
+   }
+   if(selected==='Игры'){
+    const arcade=arcadeGames(displayed);section(t('Аркадные автоматы'),arcade,slot);section('',displayed.filter(a=>!arcade.includes(a)),slot);
+   }else section('',displayed,slot);
    if(!displayed.length)slot.append(el('p','sub',L('Нет приложений в этом рейтинге','No apps in this ranking')));
   }else{
    shelfWithMore(L('Все','All'),rows.slice(0,10),rows.length,categoryHref('Все'),slot);
@@ -706,7 +698,7 @@ async function audience(code){
  const current=new Map(items.map(a=>[a.id,a]));
  const ranks=new Map(entries),rows=entries.map(([id])=>current.get(id)).filter(Boolean);
  if(code==='GLOBAL')rows.push(...items.filter(a=>!ranks.has(a.id)));
- return {rows,asOf,ranks};
+ return {rows:withArcadeGames(rows,items),asOf,ranks};
 }
 const regionNames=new Map();
 function countryName(code){
@@ -723,14 +715,20 @@ function attribution(date){
   new Date(date+'T00:00:00Z').toLocaleDateString(root.lang,{timeZone:'UTC'}));
  return note;
 }
-function browse(games,token,retained){
+function browse(games,token,retained,arcadeOnly=false){
  illustratedTitle(games?tabs.games:tabs.search,games?'pad':'lens');
  const input=el('input');input.type='search';input.maxLength=80;
  input.placeholder=L('Название, категория или сайт','Name, category or site');input.ariaLabel=input.placeholder;
  input.value=retained??(games?'':query);
  const filter=el('div','filters'),results=el('div'),choices=el('div','chips'),market=el('div','market');
  const status=el('span','sub');status.setAttribute('role','status');
- filter.append(input);screen.append(filter,market,choices,results);
+ filter.append(input);screen.append(filter);if(!arcadeOnly)screen.append(market);screen.append(choices,results);
+ if(games&&arcadeGames(items).length){
+  for(const [label,isArcade] of [[t('Все'),false],[t('Аркадные автоматы'),true]]){
+   const b=btn(label,()=>{location.hash=isArcade?'games/arcade':'games'},'glass');
+   b.setAttribute('aria-pressed',String(isArcade===arcadeOnly));choices.append(b);
+  }
+ }
  let cat=games?'Игры':category,sequence=0;
  const sel=el('select','country');
  sel.setAttribute('aria-label',L('Страна или регион','Country or region'));
@@ -766,13 +764,15 @@ function browse(games,token,retained){
   const n=++sequence,q=input.value;if(!games)query=q;
   let rows,next,asOf;
   try{
-   if(config.dynamic){
+   if(games&&arcadeOnly){
+    rows=lookup(arcadeGames(items),q,'Игры');
+   }else if(config.dynamic){
     const data=await request('/api/v1/apps?'+new URLSearchParams({country,sort:'popular',category:cat==='Все'?'':cat,q,cursor,lang:en?'en':'ru',limit:40}));
     rows=data.apps;next=data.cursor;
     if(!choices.childElementCount)chips(items);
    }else{
     if(country!==displayedRegion){
-     displayedRegion=undefined;results.replaceChildren();choices.replaceChildren();status.textContent=L('Загрузка…','Loading…');
+     displayedRegion=undefined;results.replaceChildren();if(!games)choices.replaceChildren();status.textContent=L('Загрузка…','Loading…');
     }
     const data=await audience(country);
     if(n!==sequence||token!==view)return;
@@ -787,12 +787,12 @@ function browse(games,token,retained){
   }
   if(n!==sequence||token!==view)return;
   if(!cursor)results.replaceChildren();
-  if(!config.dynamic)status.textContent=(country==='GLOBAL'?L('Найдено','Results'):L('Популярные','Popular'))+' · '+rows.length;
+  if(!config.dynamic)status.textContent=(country==='GLOBAL'||arcadeGames(rows).length?L('Найдено','Results'):L('Популярные','Popular'))+' · '+rows.length;
   if(asOf)results.append(attribution(asOf));
   section('',rows,results);
   if(!rows.length&&!cursor){
    results.append(el('p','sub',L('Ничего не найдено','No results')));
-   if(country!=='GLOBAL'||(!games&&cat!=='Все'))results.append(btn(L('Искать во всём каталоге','Search all apps'),()=>{
+   if(!arcadeOnly&&(country!=='GLOBAL'||(!games&&cat!=='Все')))results.append(btn(L('Искать во всём каталоге','Search all apps'),()=>{
     country=sel.value='GLOBAL';save('region',country);
     if(!games){category=cat='Все';displayedRegion=undefined;update()}
     else{category='Все';query=q;location.hash='search'}
@@ -800,8 +800,10 @@ function browse(games,token,retained){
   }
   if(next)results.append(btn(L('Ещё','More'),e=>{e.currentTarget.remove();update(next)},'glass action'));
  }
- if(config.dynamic)request('/api/v1/regions').then(data=>setRegions(data.regions)).catch(()=>{});
- else if(config.countries?.length)setRegions(config.countries);
+ if(!arcadeOnly){
+  if(config.dynamic)request('/api/v1/regions').then(data=>setRegions(data.regions)).catch(()=>{});
+  else if(config.countries?.length)setRegions(config.countries);
+ }
  sel.onchange=()=>{country=sel.value;save('region',country);update()};
  let delay;
  input.oninput=()=>{clearTimeout(delay);if(config.dynamic)delay=setTimeout(update,230);else update()};
@@ -818,7 +820,7 @@ function product(a){
  info.append(el('h1','',a.name),el('p','sub',host(a)));
  top.append(siteIcon(a,true),info,control);screen.append(top);
  if(reason)screen.append(reason);
- const desc=copy[a.name]?.[en?3:2]||config.screens?.[a.id]?.[+en]||(!en&&a.description);
+ const desc=copy[a.name]?.[en?3:2]||config.screens?.[a.id]?.[+en]||((!en||a.subcategory)&&a.description);
  const description=el('p','description',desc||a.provider||tagline(a));screen.append(description);
  if(config.staticRankings)productEvidence(a,description,view,!!(desc||a.provider));
  if(a.provider&&!en&&desc)screen.append(el('small','sub',a.provider));
@@ -833,7 +835,7 @@ async function productEvidence(a,description,token,curated){
   const rank=ranks.get(a.id);
   if(rank!==undefined&&code!=='GLOBAL'){
    rankBox.append(el('strong','','№ '+rank),el('span','sub',L('в рейтинге ','in ranking for ')+countryName(code)));
-   const list=rows.filter(r=>r.category===a.category),position=list.findIndex(r=>r.id===a.id);
+   const list=rows.filter(r=>r.category===a.category&&ranks.has(r.id)),position=list.findIndex(r=>r.id===a.id);
    if(position>=0)rankBox.append(el('span','sub',' · № '+(position+1)+' '+L('в категории ','in category ')+t(a.category)));
    if(asOf)rankBox.append(attribution(asOf));
   }else rankBox.append(el('span','sub',code==='GLOBAL'?L('Выберите страну для позиции в рейтинге','Choose a country for its ranking'):L('Нет позиции в рейтинге страны','Not ranked in this country')));
@@ -898,7 +900,7 @@ async function render(translate=false){
  }else if(page==='category'){try{await home(decodeURIComponent(id||'Все'))}catch{await home()}}
  else if(page==='launch')quickLaunch();
  else if(page==='mine')await library(token);
- else if(page==='search'||page==='games')browse(page==='games',token,retained);
+ else if(page==='search'||page==='games')browse(page==='games',token,retained,page==='games'&&id==='arcade');
  else await home();
  if(!reduce.matches&&!screen.querySelector('install')&&screen.animate)screen.animate([{opacity:.42,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:245,easing:'ease-out'});
 }
