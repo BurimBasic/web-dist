@@ -1,6 +1,6 @@
-import {targetFor,installMode,requestInstall,metric} from './install.js?v=988b4cbd922978d7';
-import {lookup,arcadeGames,withArcadeGames} from './search.js?v=988b4cbd922978d7';
-import {en,t,pref,setLanguage,copy} from './i18n.js?v=988b4cbd922978d7';
+import {targetFor,installMode,requestInstall,metric} from './install.js?v=9958b374b9dd17d1';
+import {lookup,retroGames,retroSections,withArcadeGames} from './search.js?v=9958b374b9dd17d1';
+import {en,t,pref,setLanguage,copy} from './i18n.js?v=9958b374b9dd17d1';
 const $=s=>document.querySelector(s), L=(ru,eng)=>en?eng:ru;
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 
@@ -665,11 +665,11 @@ async function home(selected=null){
   if(selected){
    const displayed=selected==='Все'?rows:rows.filter(a=>a.category===selected);
    const title=el('h1','category-heading',t(selected));title.append(el('span','sub',' · '+displayed.length));slot.append(title);
-   if(selected==='Игры'&&arcadeGames(items).length){
-    const sub=el('div','chips home-chips');sub.append(link(t('Аркадные автоматы'),'#games/arcade','glass category-chip'));slot.append(sub);
+   if(selected==='Игры'&&retroGames(items).length){
+    const sub=el('div','chips home-chips');for(const [name,id] of retroSections)sub.append(link(t(name),'#games/'+id,'glass category-chip'));slot.append(sub);
    }
    if(selected==='Игры'){
-    const arcade=arcadeGames(displayed);section(t('Аркадные автоматы'),arcade,slot);section('',displayed.filter(a=>!arcade.includes(a)),slot);
+    for(const [name,,select] of retroSections)section(t(name),select(displayed),slot);section('',displayed.filter(a=>!a.subcategory),slot);
    }else section('',displayed,slot);
    if(!displayed.length)slot.append(el('p','sub',L('Нет приложений в этом рейтинге','No apps in this ranking')));
   }else{
@@ -715,7 +715,7 @@ function attribution(date){
   new Date(date+'T00:00:00Z').toLocaleDateString(root.lang,{timeZone:'UTC'}));
  return note;
 }
-function browse(games,token,retained,arcadeOnly=false){
+function browse(games,token,retained,arcadeOnly=''){
  illustratedTitle(games?tabs.games:tabs.search,games?'pad':'lens');
  const input=el('input');input.type='search';input.maxLength=80;
  input.placeholder=L('Название, категория или сайт','Name, category or site');input.ariaLabel=input.placeholder;
@@ -723,9 +723,9 @@ function browse(games,token,retained,arcadeOnly=false){
  const filter=el('div','filters'),results=el('div'),choices=el('div','chips'),market=el('div','market');
  const status=el('span','sub');status.setAttribute('role','status');
  filter.append(input);screen.append(filter);if(!arcadeOnly)screen.append(market);screen.append(choices,results);
- if(games&&arcadeGames(items).length){
-  for(const [label,isArcade] of [[t('Все'),false],[t('Аркадные автоматы'),true]]){
-   const b=btn(label,()=>{location.hash=isArcade?'games/arcade':'games'},'glass');
+ if(games&&retroGames(items).length){
+  for(const [label,isArcade] of [[t('Все'),''],...retroSections.map(([name,id])=>[t(name),id])]){
+   const b=btn(label,()=>{location.hash=isArcade?'games/'+isArcade:'games'},'glass');
    b.setAttribute('aria-pressed',String(isArcade===arcadeOnly));choices.append(b);
   }
  }
@@ -765,7 +765,7 @@ function browse(games,token,retained,arcadeOnly=false){
   let rows,next,asOf;
   try{
    if(games&&arcadeOnly){
-    rows=lookup(arcadeGames(items),q,'Игры');
+    rows=lookup(retroSections.find(([,id])=>id===arcadeOnly)[2](items),q,'Игры');
    }else if(config.dynamic){
     const data=await request('/api/v1/apps?'+new URLSearchParams({country,sort:'popular',category:cat==='Все'?'':cat,q,cursor,lang:en?'en':'ru',limit:40}));
     rows=data.apps;next=data.cursor;
@@ -787,7 +787,7 @@ function browse(games,token,retained,arcadeOnly=false){
   }
   if(n!==sequence||token!==view)return;
   if(!cursor)results.replaceChildren();
-  if(!config.dynamic)status.textContent=(country==='GLOBAL'||arcadeGames(rows).length?L('Найдено','Results'):L('Популярные','Popular'))+' · '+rows.length;
+  if(!config.dynamic)status.textContent=(country==='GLOBAL'||retroGames(rows).length?L('Найдено','Results'):L('Популярные','Popular'))+' · '+rows.length;
   if(asOf)results.append(attribution(asOf));
   section('',rows,results);
   if(!rows.length&&!cursor){
@@ -900,7 +900,7 @@ async function render(translate=false){
  }else if(page==='category'){try{await home(decodeURIComponent(id||'Все'))}catch{await home()}}
  else if(page==='launch')quickLaunch();
  else if(page==='mine')await library(token);
- else if(page==='search'||page==='games')browse(page==='games',token,retained,page==='games'&&id==='arcade');
+ else if(page==='search'||page==='games')browse(page==='games',token,retained,page==='games'&&retroSections.some(([,key])=>key===id)?id:'');
  else await home();
  if(!reduce.matches&&!screen.querySelector('install')&&screen.animate)screen.animate([{opacity:.42,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:245,easing:'ease-out'});
 }

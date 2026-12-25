@@ -52,10 +52,13 @@ function matchScore(r,q,words){
  return Infinity;
 }
 export const arcadeGames=rows=>rows.filter(r=>r.category==='Игры'&&r.subcategory==='Аркадные автоматы');
-// Editorial arcade games are available in every country but never assigned a traffic rank.
+export const dosGames=rows=>rows.filter(r=>r.category==='Игры'&&r.subcategory==='DOS');
+export const retroGames=rows=>rows.filter(r=>r.category==='Игры'&&['Аркадные автоматы','DOS'].includes(r.subcategory));
+export const retroSections=[['Аркадные автоматы','arcade',arcadeGames],['DOS','dos',dosGames]];
+// Editorial retro games are available in every country but never assigned a traffic rank.
 export function withArcadeGames(rows,catalog){
  const seen=new Set(rows.map(a=>a.id));
- return [...rows,...arcadeGames(catalog).filter(a=>!seen.has(a.id))];
+ return [...rows,...retroGames(catalog).filter(a=>!seen.has(a.id))];
 }
 export function lookup(rows,term,category='Все'){
  const scope=category==='Все'?rows:rows.filter(r=>r.category===category);
