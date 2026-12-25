@@ -1,6 +1,6 @@
-import {targetFor,installMode,requestInstall,metric} from './install.js?v=d87497819e82d89a';
-import {lookup,retroGames,retroSections,withArcadeGames} from './search.js?v=d87497819e82d89a';
-import {en,t,pref,setLanguage,copy} from './i18n.js?v=d87497819e82d89a';
+import {targetFor,installMode,requestInstall,metric} from './install.js?v=88b91b320382c7a5';
+import {lookup,retroGames,retroSections,withArcadeGames} from './search.js?v=88b91b320382c7a5';
+import {en,t,pref,setLanguage,copy} from './i18n.js?v=88b91b320382c7a5';
 const $=s=>document.querySelector(s), L=(ru,eng)=>en?eng:ru;
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 
@@ -267,7 +267,7 @@ const local=a=>a.id===board&&!!config.studio;
 const inside=a=>local(a)||Object.hasOwn(config.screens||{},a.id);
 function badge(a,cls='icon'){
  if(!config.brands.includes(a.id)){let x=el('span',cls+' fallback');x.innerHTML=svg(a.category==='Игры'?'games':'home');return x}
- let im=el('img',cls);im.src='/brand/'+a.id+'.png'+(config.mediaVersion?'?v='+config.mediaVersion:'');im.alt='';im.loading='lazy';return im;
+ let im=el('img',cls);const version=config.iconVersion||config.mediaVersion;im.src='/brand/'+a.id+'.png'+(version?'?v='+version:'');im.alt='';im.loading='lazy';return im;
 }
 const installation=new Set();
 let appPrompt;
