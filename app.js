@@ -1,6 +1,6 @@
-import {targetFor,installMode,requestInstall,metric} from './install.js?v=9958b374b9dd17d1';
-import {lookup,retroGames,retroSections,withArcadeGames} from './search.js?v=9958b374b9dd17d1';
-import {en,t,pref,setLanguage,copy} from './i18n.js?v=9958b374b9dd17d1';
+import {targetFor,installMode,requestInstall,metric} from './install.js?v=35f9eddee0ad7d45';
+import {lookup,retroGames,retroSections,withArcadeGames} from './search.js?v=35f9eddee0ad7d45';
+import {en,t,pref,setLanguage,copy} from './i18n.js?v=35f9eddee0ad7d45';
 const $=s=>document.querySelector(s), L=(ru,eng)=>en?eng:ru;
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 

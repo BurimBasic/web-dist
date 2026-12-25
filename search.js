@@ -68,7 +68,7 @@ export function lookup(rows,term,category='Все'){
   try{
    const url=new URL(text);
    if(url.username||url.password)return [];
-   const direct=scope.filter(a=>{const u=new URL(a.url);return u.hostname===url.hostname&&u.pathname===url.pathname});
+   const direct=scope.filter(a=>{const u=new URL(a.url);return a.sourcePage?.toLowerCase()===text||(u.hostname===url.hostname&&u.pathname===url.pathname&&(!u.searchParams.has('game')||u.searchParams.get('game').toLowerCase()===url.searchParams.get('game')?.toLowerCase()))});
    if(direct.length)return direct;
    text=url.hostname.replace(/^www\./,'');
   }catch{return []}
