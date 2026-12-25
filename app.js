@@ -1,6 +1,6 @@
-import {targetFor,installMode,requestInstall,metric} from './install.js?v=35f9eddee0ad7d45';
-import {lookup,retroGames,retroSections,withArcadeGames} from './search.js?v=35f9eddee0ad7d45';
-import {en,t,pref,setLanguage,copy} from './i18n.js?v=35f9eddee0ad7d45';
+import {targetFor,installMode,requestInstall,metric} from './install.js?v=d87497819e82d89a';
+import {lookup,retroGames,retroSections,withArcadeGames} from './search.js?v=d87497819e82d89a';
+import {en,t,pref,setLanguage,copy} from './i18n.js?v=d87497819e82d89a';
 const $=s=>document.querySelector(s), L=(ru,eng)=>en?eng:ru;
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 
@@ -822,6 +822,15 @@ function product(a){
  if(reason)screen.append(reason);
  const desc=copy[a.name]?.[en?3:2]||config.screens?.[a.id]?.[+en]||((!en||a.subcategory)&&a.description);
  const description=el('p','description',desc||a.provider||tagline(a));screen.append(description);
+ const credit=config.iconCredits?.[a.id];
+ if(credit){
+  const note=el('small','sub',L('Иконка: ','Icon: ')+credit.author+' · ');
+  for(const [text,url] of [[L('Источник','Source'),credit.source],[L('Оригинал','Original'),credit.original],[credit.license,credit.licenseUrl]]){
+   const anchor=link(text,url);anchor.target='_blank';anchor.rel='noopener noreferrer';note.append(anchor,document.createTextNode(' · '));
+  }
+  note.append(document.createTextNode(L('Размер, фон и палитра адаптированы NoStore.','Resized, padded and color-reduced by NoStore.')));
+  screen.append(note);
+ }
  if(config.staticRankings)productEvidence(a,description,view,!!(desc||a.provider));
  if(a.provider&&!en&&desc)screen.append(el('small','sub',a.provider));
  if(a.category==='Банки')screen.append(el('p','sub',L('Перед входом проверьте адрес банка в браузере.','Check the bank domain in your browser before signing in.')));
