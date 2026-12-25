@@ -1,6 +1,6 @@
-import {targetFor,installMode,requestInstall,metric} from './install.js?v=88b91b320382c7a5';
-import {lookup,retroGames,retroSections,withArcadeGames} from './search.js?v=88b91b320382c7a5';
-import {en,t,pref,setLanguage,copy} from './i18n.js?v=88b91b320382c7a5';
+import {targetFor,installMode,requestInstall,metric} from './install.js?v=7e41fae520b4095f';
+import {lookup,retroGames,retroSections,withArcadeGames} from './search.js?v=7e41fae520b4095f';
+import {en,t,pref,setLanguage,copy} from './i18n.js?v=7e41fae520b4095f';
 const $=s=>document.querySelector(s), L=(ru,eng)=>en?eng:ru;
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 
@@ -357,17 +357,20 @@ async function localProfile(ids,includeCompanion){
  const payload=(type,name,id)=>str('PayloadType',type)+str('PayloadDisplayName',name)+str('PayloadIdentifier',id)+str('PayloadUUID',crypto.randomUUID().toUpperCase())+'<key>PayloadVersion</key><integer>1</integer>';
  const apps=ids.map(id=>clipApps.get(id));
  if(includeCompanion)apps.unshift({id:'nostore',name:'NoStore',url:new URL('./',location.href).href.split(/[?#]/)[0]});
+ const credits=await loadIconCredits();
  const clips=(await Promise.all(apps.map(async a=>{
   const url=new URL(a.url,location.href);
   if(!['https:','http:'].includes(url.protocol))throw Error('Invalid app URL');
   const path=a.id==='nostore'?'/icons/nostore.png':config.catalog.some(x=>x.id===a.id)?'/icons/'+a.id+'.png':'/brand/'+a.id+'.png';
-  const response=await fetch(path,{signal:AbortSignal.timeout(15000)});
+  const response=await fetch(path+(config.iconVersion?'?v='+encodeURIComponent(config.iconVersion):''),{signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw Error('Icon unavailable: '+a.id);
   const bytes=new Uint8Array(await response.arrayBuffer());
   if(bytes.length<8||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)throw Error('Invalid PNG: '+a.id);
   let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
   const icon='<key>Icon</key><data>'+btoa(binary)+'</data><key>Precomposed</key><true/>';
-  return '<dict>'+payload('com.apple.webClip.managed',a.name,'store.nostore.local.'+a.id)+str('Label',a.name)+str('URL',url.href)+'<key>IsRemovable</key><true/><key>FullScreen</key><true/>'+icon+'</dict>';
+  const credit=credits[a.id];
+  const attribution=credit?str('PayloadDescription',[credit.author,credit.source,credit.original,credit.licenseUrl,credit.version].join(' · ')):'';
+  return '<dict>'+payload('com.apple.webClip.managed',a.name,'store.nostore.local.'+a.id)+attribution+str('Label',a.name)+str('URL',url.href)+'<key>IsRemovable</key><true/><key>FullScreen</key><true/>'+icon+'</dict>';
  }))).join('');
  const xml='<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>'+payload('Configuration','NoStore','store.nostore.local.'+ids.slice().sort().join('.'))+'<key>PayloadContent</key><array>'+clips+'</array></dict></plist>';
  const url=URL.createObjectURL(new Blob([xml],{type:'application/x-apple-aspen-config'}));
@@ -810,6 +813,13 @@ function browse(games,token,retained,arcadeOnly=''){
  update();
  if(retained===undefined&&!games&&!query)input.focus({preventScroll:true});
 }
+let iconCreditsPromise;
+function loadIconCredits(){
+ if(config.iconCredits)return Promise.resolve(config.iconCredits);
+ if(!config.hasIconCredits)return Promise.resolve({});
+ iconCreditsPromise??=request('/icon-credits.json?v='+encodeURIComponent(config.iconVersion||'')).catch(err=>{iconCreditsPromise=undefined;throw err});
+ return iconCreditsPromise;
+}
 function product(a){
  document.title=scopedId?a.name:a.name+' · NoStore';
  const back=btn(L('Назад','Back'),()=>{if(history.state?.from||(scopedId&&document.referrer.startsWith(location.origin+'/')))history.back();else location.assign('/#home')},'back');
@@ -822,15 +832,16 @@ function product(a){
  if(reason)screen.append(reason);
  const desc=copy[a.name]?.[en?3:2]||config.screens?.[a.id]?.[+en]||((!en||a.subcategory)&&a.description);
  const description=el('p','description',desc||a.provider||tagline(a));screen.append(description);
- const credit=config.iconCredits?.[a.id];
- if(credit){
+ const showCredit=credit=>{
+  if(!credit||!description.isConnected)return;
   const note=el('small','sub',L('Иконка: ','Icon: ')+credit.author+' · ');
   for(const [text,url] of [[L('Источник','Source'),credit.source],[L('Оригинал','Original'),credit.original],[credit.license,credit.licenseUrl]]){
    const anchor=link(text,url);anchor.target='_blank';anchor.rel='noopener noreferrer';note.append(anchor,document.createTextNode(' · '));
   }
-  note.append(document.createTextNode(L('Размер, фон и палитра адаптированы NoStore.','Resized, padded and color-reduced by NoStore.')));
-  screen.append(note);
- }
+  note.append(document.createTextNode(credit.version));
+  description.after(note);
+ };
+ loadIconCredits().then(credits=>showCredit(credits[a.id])).catch(()=>{});
  if(config.staticRankings)productEvidence(a,description,view,!!(desc||a.provider));
  if(a.provider&&!en&&desc)screen.append(el('small','sub',a.provider));
  if(a.category==='Банки')screen.append(el('p','sub',L('Перед входом проверьте адрес банка в браузере.','Check the bank domain in your browser before signing in.')));
