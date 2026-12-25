@@ -1,6 +1,6 @@
-import {targetFor,installMode,requestInstall,metric} from './install.js';
-import {lookup} from './search.js';
-import {en,t,pref,setLanguage} from './i18n.js';
+import {targetFor,installMode,requestInstall,metric} from './install.js?v=a5299dcb26f2c743';
+import {lookup} from './search.js?v=a5299dcb26f2c743';
+import {en,t,pref,setLanguage} from './i18n.js?v=a5299dcb26f2c743';
 const $=s=>document.querySelector(s), L=(ru,eng)=>en?eng:ru;
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 
@@ -201,7 +201,15 @@ async function library(token){
   screen.append(empty);
  }else section('',rows);
 }
-if('serviceWorker' in navigator&&'caches' in window)navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).catch(()=>null);
+let swRegistration,hadController=!!navigator.serviceWorker?.controller,shellChanged=false;
+if('serviceWorker' in navigator&&'caches' in window){
+ navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(r=>{swRegistration=r;return r.update()}).catch(()=>null);
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(hadController)shellChanged=true;
+  hadController=!!navigator.serviceWorker.controller;
+  if(shellChanged&&document.visibilityState==='visible'&&!document.querySelector('dialog[open]'))location.reload();
+ });
+}
 function record(path,params={}){fetch('https://api.nostore.store/'+path,{method:'POST',body:new URLSearchParams({store,...params}),keepalive:true}).catch(()=>{})}
 async function request(path,opts){
  const r=await fetch(path,opts);if(!r.ok)throw Error('offline');return r.json();
@@ -209,7 +217,7 @@ async function request(path,opts){
 async function fetchCatalog(){
  const full=new AbortController(),timer=setTimeout(()=>full.abort(),12000);
  try{
-  const data=await request('/catalog.json',{signal:full.signal,cache:'no-store'});
+  const data=await request('/catalog.json?fresh='+Date.now(),{signal:full.signal,cache:'no-store'});
   if(!data.offline)return data;
  }catch{}finally{clearTimeout(timer)}
  const split=new AbortController(),deadline=setTimeout(()=>split.abort(),60000);
@@ -243,7 +251,7 @@ async function loadCatalog(){
   return data;
  }catch(error){
   console.warn('NoStore catalog fetch failed',error);
-  try{const saved=JSON.parse(localStorage.getItem(key));if(valid(saved))return saved}catch{}
+  try{const saved=JSON.parse(localStorage.getItem(key));if(valid(saved)){toast(L('Показан сохранённый каталог. Обновим при подключении.','Showing saved catalog. Will refresh when online.'));return saved}}catch{}
   throw error;
  }
 }
@@ -636,7 +644,7 @@ const audiences=new Map();
 async function audience(code){
  if(code==='GLOBAL')return {rows:items};
  if(!audiences.has(code)){
-  const path=config.staticRankings?'/rankings/'+code+'.json':'/api/v1/rankings/'+code;
+  const path=config.staticRankings?'/rankings/'+code+'.json?fresh='+Date.now():'/api/v1/rankings/'+code;
   const pending=request(path,{cache:'no-store'}).catch(err=>{audiences.delete(code);throw err});
   audiences.set(code,pending);
  }
@@ -816,7 +824,12 @@ document.addEventListener('click',e=>{
 });
 history.scrollRestoration='manual';
 addEventListener('popstate',async()=>{if(config){await render();scrollTo(0,history.state?.scroll||0)}});
-async function init(first){
+let initializing=null,lastRefresh=0;
+function init(first){
+ if(initializing)return initializing;
+ initializing=refreshCatalog(first).finally(()=>{lastRefresh=Date.now();initializing=null});return initializing;
+}
+async function refreshCatalog(first){
  try{downloaded=!!await caches.match(entry,{cacheName:pack})}catch{}
  try{
   config=await loadCatalog();if(config.offline)throw Error('offline');offline=!navigator.onLine;
@@ -835,8 +848,16 @@ async function init(first){
   config={brands:[board],studio:downloaded};offline=true;
   items=downloaded?[{id:board,name:'Excalidraw',url:'https://excalidraw.com/',category:'Инструменты'}]:[];
  }
- render();
+ render(!first);
 }
-addEventListener('online',()=>{if(offline)init(false)});
-addEventListener('pageshow',e=>{if(e.persisted)init(false)});
+function resume(){
+ if(document.visibilityState!=='visible')return;
+ swRegistration?.update().catch(()=>{});
+ if(document.querySelector('dialog[open]'))return;
+ if(shellChanged){location.reload();return}
+ if(Date.now()-lastRefresh>15000||offline)init(false);
+}
+addEventListener('online',resume);
+addEventListener('pageshow',e=>{if(e.persisted)resume()});
+document.addEventListener('visibilitychange',resume);
 init(true);

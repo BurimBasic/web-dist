@@ -1,7 +1,7 @@
-const shell='nostore-shell-2.8.0-transport2-static-ranks3',pack='nostore-board-1';
+const shell='nostore-shell-2.8.0-a5299dcb26f2c743',pack='nostore-board-1';
 const files=['/','/store.css','/app.js','/install.js','/board-install.js','/search.js','/i18n.js','/icons/nostore.png','/manifest.webmanifest'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
- await (await caches.open(shell)).addAll(files);
+ await (await caches.open(shell)).addAll(files.map(path=>new Request(path,{cache:'reload'})));
  await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
@@ -14,7 +14,7 @@ self.addEventListener('fetch',event=>{
  const path=u.pathname;
  if(path==='/catalog.json'&&u.searchParams.has('part'))return;
  if(path==='/catalog.json'){
-  event.respondWith(fetch(req).catch(()=>new Response(JSON.stringify({offline:true}),{headers:{'Content-Type':'application/json','Cache-Control':'no-store'}})));
+  event.respondWith(fetch(req,{cache:'no-store'}).catch(()=>new Response(JSON.stringify({offline:true}),{headers:{'Content-Type':'application/json','Cache-Control':'no-store'}})));
  }else if(path.startsWith('/studio/')||path==='/brand/web-85794320b9.png'){
   // Старый пакет содержит холст 2.1 без manifest. Обновляем только документ при наличии сети.
   if(path==='/studio/board'){
@@ -31,6 +31,6 @@ self.addEventListener('fetch',event=>{
    })());
   }else event.respondWith(caches.match(path,{cacheName:pack}).then(r=>r||fetch(req)));
  }else if(files.includes(path)){
-  event.respondWith(fetch(req).then(r=>r.ok?r:caches.match(path,{cacheName:shell}).then(c=>c||r)).catch(()=>caches.match(path,{cacheName:shell}).then(c=>c||Response.error())));
+  event.respondWith(fetch(req,{cache:'no-store'}).then(async r=>{if(!r.ok)return (await caches.match(path,{cacheName:shell}))||r;try{await (await caches.open(shell)).put(path,r.clone())}catch{}return r}).catch(()=>caches.match(path,{cacheName:shell}).then(c=>c||Response.error())));
  }
 });
