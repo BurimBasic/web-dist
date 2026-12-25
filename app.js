@@ -349,7 +349,8 @@ const canProfile=a=>apple&&!offline&&config.profiles&&clipApps.get(a.id)?.url===
 let issuing=false;
 async function localProfile(ids,includeCompanion){
  const file=ids[0]+(includeCompanion?'-with-nostore':'')+'.mobileconfig';
- if(ids.length===1&&config.signedProfiles?.includes(file)){
+ if(ids.length===1&&config.signedProfiles){
+  if(!config.signedProfiles.includes(file))throw Error('Signed profile unavailable');
   const response=await fetch('/profiles/'+file,{signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw Error('Signed profile unavailable');
   const url=URL.createObjectURL(new Blob([await response.arrayBuffer()],{type:'application/x-apple-aspen-config'}));
@@ -403,6 +404,7 @@ function profilePicker(a){
   if(companion){const icon=el('img','icon');icon.src='/icons/nostore.png';icon.alt='';icons.unshift(icon)}
   dock.replaceChildren(...icons);
   if(picks.length+(companion?1:0)>5)dock.append(el('b','', '+'+(picks.length+(companion?1:0)-5)));
+  if(config.localProfiles&&config.signedProfiles)note.textContent=selected.size===1?L('Подписанный профиль. Подтвердите установку в Настройках.','Signed profile. Confirm installation in Settings.'):L('Пакет из нескольких приложений не подписан. Для подписанной установки выберите одно приложение.','A multiple-app bundle is unsigned. Select one app for signed installation.');
   summary.textContent=picks.length?[...(companion?[companion.name]:[]),...picks.map(x=>x.name)].join(' · '):L('Выберите приложения','Choose apps');
  }
  const search=el('input','clip-search');
@@ -634,7 +636,8 @@ const audiences=new Map();
 async function audience(code){
  if(code==='GLOBAL')return {rows:items};
  if(!audiences.has(code)){
-  const pending=request('/api/v1/rankings/'+code).catch(err=>{audiences.delete(code);throw err});
+  const path=config.staticRankings?'/rankings/'+code+'.json':'/api/v1/rankings/'+code;
+  const pending=request(path,{cache:'no-store'}).catch(err=>{audiences.delete(code);throw err});
   audiences.set(code,pending);
  }
  const {entries,asOf}=await audiences.get(code);
