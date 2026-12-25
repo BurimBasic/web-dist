@@ -1,11 +1,11 @@
-import {targetFor,installMode,requestInstall,metric} from './install.js?v=a5299dcb26f2c743';
-import {lookup} from './search.js?v=a5299dcb26f2c743';
-import {en,t,pref,setLanguage} from './i18n.js?v=a5299dcb26f2c743';
+import {targetFor,installMode,requestInstall,metric} from './install.js?v=eac35782ce33c34a';
+import {lookup} from './search.js?v=eac35782ce33c34a';
+import {en,t,pref,setLanguage} from './i18n.js?v=eac35782ce33c34a';
 const $=s=>document.querySelector(s), L=(ru,eng)=>en?eng:ru;
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 
 const board='web-85794320b9', diagrams='web-b829fabaec';
-const scopedId=location.pathname==='/studio/product'?board:location.pathname.match(/^\/run\/(web-[0-9a-f]{10})\/product$/)?.[1];
+const scopedId=/^\/studio\/product\/?$/.test(location.pathname)?board:location.pathname.match(/^\/run\/(web-[0-9a-f]{10})\/product\/?$/)?.[1];
 const pack='nostore-board-1',entry='/studio/board';
 const paths={
  share:'M12 15V2m-5 5 5-5 5 5M7 10H4v12h16V10h-3',
@@ -149,7 +149,7 @@ document.addEventListener('pointerdown',e=>{
  item.animate([{scale:'1'},{scale:'.93',offset:.28},{scale:'1.026',offset:.7},{scale:'1'}],{duration:285});
  if(e.pointerType==='touch')navigator.vibrate?.(8);
 });
-let config,items=[],store='direct',offline=false,downloaded=false,query='',category='Все',country=pref('region')||'GLOBAL',view=0;
+let config,items=[],store='direct',offline=false,downloaded=false,query='',category='Все',country=pref('region')||'RU',view=0;
 const by=id=>items.find(a=>a.id===id);
 function readSaved(){
  try{
@@ -257,6 +257,7 @@ async function loadCatalog(){
 }
 async function valid(a){
  if(offline)return false;
+ if(config.staticRankings)return items.some(x=>x.id===a.id&&x.url===a.url)&&new URL(a.url).protocol==='https:';
  try{return (await request('/api/v1/apps/'+encodeURIComponent(a.id))).url===a.url}
  catch{return false}
 }
@@ -279,7 +280,7 @@ const local=a=>a.id===board&&!!config.studio;
 const inside=a=>local(a)||Object.hasOwn(config.screens||{},a.id);
 function badge(a,cls='icon'){
  if(!config.brands.includes(a.id)){let x=el('span',cls+' fallback');x.innerHTML=svg(a.category==='Игры'?'games':'home');return x}
- let im=el('img',cls);im.src='/brand/'+a.id+'.png';im.alt='';im.loading='lazy';return im;
+ let im=el('img',cls);im.src='/brand/'+a.id+'.png'+(config.mediaVersion?'?v='+config.mediaVersion:'');im.alt='';im.loading='lazy';return im;
 }
 const installation=new Set();
 let appPrompt;
@@ -504,7 +505,8 @@ function row(a){
  const item=el('article','row'),info=link('',productHref(a),'rowinfo'),label=el('div','text');
  label.append(el('strong','',a.name),el('span','sub',tagline(a)));
  info.title=a.name;info.append(label);
- item.append(siteIcon(a),info,action(a));
+ const icon=link('',productHref(a),'site-icon');icon.setAttribute('aria-label',L('Подробнее о ','Details for ')+a.name);icon.append(badge(a));
+ item.append(icon,info,action(a));
  return item
 }
 function section(title,rows,container=screen){
@@ -596,7 +598,7 @@ function storefront(){
  floating.forEach((app,i)=>{const tile=el('div','float f'+(i+1));tile.append(badge(app,''));art.append(tile)});
  screen.append(banner);
 }
-function home(){
+function legacyHome(){
  if(!offline)storefront();
  const find=link(L('Поиск приложений и игр','Search apps and games'),'#search','find glass');
  find.insertAdjacentHTML('afterbegin',svg('search'));
@@ -640,9 +642,61 @@ function home(){
   a.rel='sponsored noreferrer';a.target='_blank';a.onclick=()=>record('click',{id:offer.id});screen.append(a)
  }
 }
+const categoryHref=name=>'#category/'+encodeURIComponent(name);
+function flag(code){return code==='GLOBAL'?'🌐':/^[A-Z]{2}$/.test(code)?String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0))):''}
+function marketPicker(){
+ const holder=el('div','home-country'),sel=el('select','country');
+ sel.setAttribute('aria-label',L('Выбрать страну','Select country'));
+ for(const code of ['GLOBAL',...(config.countries||[]).filter(c=>c!=='GLOBAL').sort((a,b)=>countryName(a).localeCompare(countryName(b),root.lang))])sel.add(new Option(flag(code)+' '+countryName(code),code));
+ sel.value=country;sel.onchange=()=>{country=sel.value;save('region',country);render()};
+ holder.append(sel);return holder;
+}
+function categoryBar(rows,active){
+ const choices=el('div','chips home-chips');
+ for(const name of ['Все',...new Set(rows.map(a=>a.category))]){
+  const b=link(t(name),name==='Все'?'#home':categoryHref(name),'glass category-chip');
+  b.setAttribute('aria-current',name===active?'page':'false');choices.append(b);
+ }
+ return choices;
+}
+function shelfWithMore(title,rows,count,target,container){
+ if(!rows.length)return;
+ section(title,rows,container);
+ const shelf=container.lastElementChild,h=shelf.querySelector('h2');
+ const more=link(L('Все ','All ')+count,target,'all-apps');more.insertAdjacentHTML('beforeend',svg('next'));h.append(more);
+}
+async function home(selected=null){
+ if(!config.staticRankings){legacyHome();return}
+ const token=view;
+ if(!selected)storefront();
+ screen.append(marketPicker());
+ const slot=el('div','home-catalog');screen.append(slot);
+ try{
+  const {rows,asOf}=await audience(country);
+  if(token!==view)return;
+  slot.append(categoryBar(rows,selected||'Все'));
+  if(selected){
+   const displayed=selected==='Все'?rows:rows.filter(a=>a.category===selected);
+   const title=el('h1','category-heading',t(selected));title.append(el('span','sub',' · '+displayed.length));slot.append(title);
+   section('',displayed,slot);
+   if(!displayed.length)slot.append(el('p','sub',L('Нет приложений в этом рейтинге','No apps in this ranking')));
+  }else{
+   shelfWithMore(L('Все','All'),rows.slice(0,10),rows.length,categoryHref('Все'),slot);
+   for(const name of new Set(rows.map(a=>a.category))){
+    const group=rows.filter(a=>a.category===name);
+    shelfWithMore(t(name),group.slice(0,5),group.length,categoryHref(name),slot);
+   }
+  }
+  if(asOf)slot.append(attribution(asOf));
+  for(const offer of config.offers||[]){
+   const linkAd=link(L('Реклама · ','Ad · ')+offer.advertiser+' · '+offer.name+' · erid '+offer.erid,offer.url,'ad');
+   linkAd.rel='sponsored noreferrer';linkAd.target='_blank';linkAd.onclick=()=>record('click',{id:offer.id});slot.append(linkAd);
+  }
+ }catch{if(token===view)slot.append(btn(L('Повторить','Try again'),()=>render(),'glass action'))}
+}
 const audiences=new Map();
 async function audience(code){
- if(code==='GLOBAL')return {rows:items};
+ if(code==='GLOBAL'&&!config.staticRankings)return {rows:items,ranks:new Map()};
  if(!audiences.has(code)){
   const path=config.staticRankings?'/rankings/'+code+'.json?fresh='+Date.now():'/api/v1/rankings/'+code;
   const pending=request(path,{cache:'no-store'}).catch(err=>{audiences.delete(code);throw err});
@@ -650,7 +704,9 @@ async function audience(code){
  }
  const {entries,asOf}=await audiences.get(code);
  const current=new Map(items.map(a=>[a.id,a]));
- return {rows:entries.map(([id])=>current.get(id)).filter(Boolean),asOf};
+ const ranks=new Map(entries),rows=entries.map(([id])=>current.get(id)).filter(Boolean);
+ if(code==='GLOBAL')rows.push(...items.filter(a=>!ranks.has(a.id)));
+ return {rows,asOf,ranks};
 }
 const regionNames=new Map();
 function countryName(code){
@@ -763,10 +819,39 @@ function product(a){
  top.append(siteIcon(a,true),info,control);screen.append(top);
  if(reason)screen.append(reason);
  const desc=copy[a.name]?.[en?3:2]||config.screens?.[a.id]?.[+en]||(!en&&a.description);
- if(desc||a.provider)screen.append(el('p','description',desc||a.provider));
+ const description=el('p','description',desc||a.provider||tagline(a));screen.append(description);
+ if(config.staticRankings)productEvidence(a,description,view,!!(desc||a.provider));
  if(a.provider&&!en&&desc)screen.append(el('small','sub',a.provider));
  if(a.category==='Банки')screen.append(el('p','sub',L('Перед входом проверьте адрес банка в браузере.','Check the bank domain in your browser before signing in.')));
  section(L('Похожие приложения','Related apps'),items.filter(r=>r.category===a.category&&r.id!==a.id).slice(0,3));
+}
+async function productEvidence(a,description,token,curated){
+ const code=country,rankBox=el('div','product-rank');description.before(rankBox);
+ try{
+  const {rows,ranks,asOf}=await audience(code);
+  if(token!==view)return;
+  const rank=ranks.get(a.id);
+  if(rank!==undefined&&code!=='GLOBAL'){
+   rankBox.append(el('strong','','№ '+rank),el('span','sub',L('в рейтинге ','in ranking for ')+countryName(code)));
+   const list=rows.filter(r=>r.category===a.category),position=list.findIndex(r=>r.id===a.id);
+   if(position>=0)rankBox.append(el('span','sub',' · № '+(position+1)+' '+L('в категории ','in category ')+t(a.category)));
+   if(asOf)rankBox.append(attribution(asOf));
+  }else rankBox.append(el('span','sub',code==='GLOBAL'?L('Выберите страну для позиции в рейтинге','Choose a country for its ranking'):L('Нет позиции в рейтинге страны','Not ranked in this country')));
+ }catch{rankBox.remove()}
+ if(token!==view)return;
+ if(!config.mediaVersion){description.after(el('p','sub',L('Скриншот пока недоступен','Screenshot not yet available')));return}
+ try{
+  const data=await request('/media/'+a.id+'.json?v='+config.mediaVersion,{cache:'no-store'});
+  if(token!==view||data.id!==a.id||data.url!==a.url)return;
+  if(!curated&&typeof data.description==='string'&&data.description)description.textContent=data.description;
+  if(!data.screenshot||!/^\d{4}-\d{2}-\d{2}T/.test(data.capturedAt))return;
+  const section=el('section','preview-shot'),heading=el('h2','',L('Предпросмотр','Preview'));
+  const anchor=link('',a.url,'preview-link'),img=el('img');anchor.rel='noopener noreferrer';anchor.target='_blank';
+  img.src='/media/shots/'+a.id+'.jpg?v='+data.screenshot;img.alt=L('Скриншот сайта ','Website screenshot of ')+a.name;img.loading='lazy';
+  img.onerror=()=>section.remove();anchor.append(img);
+  section.append(heading,anchor,el('small','sub',L('Снимок от ','Captured ')+new Date(data.capturedAt).toLocaleString(root.lang)));
+  description.after(section);
+ }catch{}
 }
 async function external(a){
  const token=view;if(await valid(a)){if(token===view){metric('site');location.assign(a.url)}}else toast(unavailable)
@@ -800,7 +885,7 @@ async function render(translate=false){
  screen.replaceChildren();document.title='NoStore';
  const [page,id]=scopedId?['app',scopedId]:location.hash.slice(1).split('/');
  screen.className=page==='app'?'detail':'';
- nav.querySelectorAll('a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+(page||'home')?'page':'false'));
+ nav.querySelectorAll('a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+(page==='category'?'home':page||'home')?'page':'false'));
  if(offline){
   screen.append(el('h1','',L('Без сети','Offline')));
   section('',items);screen.append(btn(L('Повторить','Try again'),()=>init(false),'glass action'));
@@ -810,10 +895,11 @@ async function render(translate=false){
   if(!a&&config.dynamic&&/^[a-z0-9-]+$/.test(id))try{a=await request('/api/v1/apps/'+id)}catch{}
   if(token!==view)return;
   if(a)product(a);else screen.append(el('p','',unavailable));
- }else if(page==='launch')quickLaunch();
+ }else if(page==='category'){try{await home(decodeURIComponent(id||'Все'))}catch{await home()}}
+ else if(page==='launch')quickLaunch();
  else if(page==='mine')await library(token);
  else if(page==='search'||page==='games')browse(page==='games',token,retained);
- else home();
+ else await home();
  if(!reduce.matches&&!screen.querySelector('install')&&screen.animate)screen.animate([{opacity:.42,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:245,easing:'ease-out'});
 }
 document.addEventListener('click',e=>{
