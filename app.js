@@ -1,13 +1,22 @@
-import {targetFor,installMode,requestInstall,metric} from './install.js?v=0f733691b7893c83';
-import {lookup,retroGames,retroSections,withWorldwideApps} from './search.js?v=0f733691b7893c83';
-import {en,t,pref,setLanguage,copy} from './i18n.js?v=0f733691b7893c83';
-const $=s=>document.querySelector(s), L=(ru,eng)=>en?eng:ru;
+import {targetFor,installMode,requestInstall,metric,platformFor,androidInstallPlan,requestCurrentPrompt,openAndroidGuide} from './install.js?v=1f980021fba609af';
+import {lookup,retroGames,retroSections,withWorldwideApps} from './search.js?v=1f980021fba609af';
+import {en,language as locale,t,pref,setLanguage,copy,local as L,initialCountry,countryLanguage,marketLanguage,foldPreferences} from './i18n.js?v=1f980021fba609af';
+import {showStoreQr,showStoreAbout} from './qr.js?v=1f980021fba609af';
+const $=s=>document.querySelector(s);
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
+let country=initialCountry(pref('region'),navigator.language);
+const englishOverride=()=>pref('nostore-english-'+country)==='1';
+setLanguage(marketLanguage(country,englishOverride()));
+
 
 const board='web-85794320b9', diagrams='web-b829fabaec';
+const platform=platformFor(navigator),android=platform==='android';
+root.dataset.platform=platform;
 const scopedId=/^\/studio\/product\/?$/.test(location.pathname)?board:location.pathname.match(/^\/run\/(web-[0-9a-f]{10})\/product\/?$/)?.[1];
 const pack='nostore-board-1',entry='/studio/board';
 const paths={
+ qr:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h-3z M20 14v3m-6 4h3m4-1v1',
+ globe:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M2 12h20 M12 2c-5 5-5 15 0 20m0-20c5 5 5 15 0 20',
  share:'M12 15V2m-5 5 5-5 5 5M7 10H4v12h16V10h-3',
  blocked:'M3 3l18 18M9 5l3-2 9 8v5M5 10l-2 2h2v8h10M10 20v-5h3',
  add:'M14 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-8M18 2v6m-3-3h6M8 13l3-3 3 3v4H8z',
@@ -38,52 +47,22 @@ function theme(){
  $('#theme').ariaLabel=dark?L('Светлая тема','Light mode'):L('Тёмная тема','Dark mode');
 }
 $('#theme').onclick=()=>{dark=!dark;theme();save('theme',root.dataset.theme)};
-const language=$('#language'),languages=$('#languages'),options=[...languages.querySelectorAll('button')];
+const language=$('#language');
 const preferences=$('.preferences'),switches=$('.switches');
-const reveal=btn('',()=>expandPreferences(true),'glass preference-toggle');
-reveal.innerHTML=svg('sliders');
-switches.id='appearance';
-reveal.setAttribute('aria-controls',switches.id);
-preferences.append(reveal);
-let foldTimer,hovering=false,pressing=false;
-function expandPreferences(focus=false){
- preferences.classList.remove('folded');
- switches.inert=false;
- reveal.setAttribute('aria-expanded','true');
- reveal.inert=true;
- if(focus)language.focus({preventScroll:true});
- scheduleFold();
-}
-function scheduleFold(){
- clearTimeout(foldTimer);
- if(switches.inert||hovering||pressing||!languages.hidden||switches.matches(':focus-within'))return;
- foldTimer=setTimeout(()=>{
-  if(hovering||pressing||!languages.hidden||switches.matches(':focus-within'))return;
-  switches.inert=true;
-  reveal.inert=false;
-  reveal.setAttribute('aria-expanded','false');
-  preferences.classList.add('folded');
- },5000);
-}
-preferences.addEventListener('pointerenter',e=>{
- if(e.pointerType==='mouse'){hovering=true;scheduleFold()}
-});
-preferences.addEventListener('pointerleave',()=>{hovering=false;scheduleFold()});
-preferences.addEventListener('pointerdown',()=>{pressing=true;scheduleFold()});
-for(const event of ['pointerup','pointercancel'])document.addEventListener(event,()=>{
- if(pressing){pressing=false;scheduleFold()}
-});
-preferences.addEventListener('focusin',()=>clearTimeout(foldTimer));
-preferences.addEventListener('focusout',()=>queueMicrotask(scheduleFold));
-expandPreferences();
+const qrButton=$('#store-qr');qrButton.innerHTML=svg('qr');
+qrButton.onclick=()=>showStoreQr(qrButton,t('Закрыть'));
+let sourceDate;
+$('#about-store').onclick=()=>showStoreAbout({el,btn,L,t,attribution,sourceDate});
+
+const reveal=foldPreferences({preferences,switches,language,themeButton:$('#theme'),btn,svg});
 let tabs,unavailable,homeLabel,installError,cancelled,quickTitle;
 function translateChrome(){
  reveal.ariaLabel=L('Язык и тема','Language and theme');
- root.lang=en?'en':'ru';
- language.querySelector('span').textContent=root.lang.toUpperCase();
- language.ariaLabel=L('Язык, Русский','Language, English');
- $('#language-title span').textContent=L('Язык','Language');
- for(const option of options)option.setAttribute('aria-pressed',String(root.lang===option.lang));
+ root.lang=locale;
+ language.hidden=countryLanguage(country)==='en';
+ language.ariaLabel=locale==='en'?(countryLanguage(country)==='de'?'Deutsch':'Русский'):'English';
+ language.setAttribute('aria-pressed',String(locale==='en'));
+ $('#about-store').textContent=L('О NoStore','About NoStore');
  $('footer a').textContent=L('Для магазинов','For stores');
  $('meta[name=description]').content=L('NoStore — веб-приложения и игры.','NoStore — web apps and games.');
  theme();
@@ -98,48 +77,25 @@ function translateChrome(){
  installError=L('Установка недоступна','Installation unavailable');
  cancelled=L('Установка отменена','Installation cancelled');
 }
-function showLanguages(open,focus=false){
- language.setAttribute('aria-expanded',String(open));
- languages.hidden=!open;
- scheduleFold();
- if(focus)(open?options[+en]:language).focus({preventScroll:true});
+function refreshLanguage(code){
+ setLanguage(code);translateChrome();
+ if(config){
+  items=items.map(a=>({...a,localized:t(a.category)}));
+  for(const a of items)if(clipApps.get(a.id)?.url===a.url)clipApps.set(a.id,a);
+ }
 }
-language.onclick=()=>showLanguages(languages.hidden,true);
-language.onkeydown=e=>{
- if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();showLanguages(true,true)}
+language.onclick=()=>{
+ if(countryLanguage(country)==='en')return;
+ const english=locale!=='en';
+ const persisted=save('nostore-english-'+country,english?'1':'0');
+ refreshLanguage(marketLanguage(country,english));
+ if(config)render(true);
+ if(!persisted)toast(L('Язык изменён до обновления страницы','Language changed until you reload'));
 };
-languages.onkeydown=e=>{
- const i=options.indexOf(e.target);
- if(i<0)return;
- const direction={ArrowUp:-1,ArrowDown:1}[e.key];
- if(direction){e.preventDefault();options[(i+direction+options.length)%options.length].focus()}
-};
-for(const option of options){
- option.insertAdjacentHTML('beforeend',svg('check'));
- option.onclick=()=>{
-  showLanguages(false,true);
-  const code=option.lang;
-  if(code===root.lang)return;
-  const persisted=save('language',code);
-  setLanguage(code);
-  translateChrome();
-  if(config){
-   // Fresh objects also invalidate the language-specific search index.
-   items=items.map(a=>({...a,localized:t(a.category)}));
-   for(const a of items)if(clipApps.get(a.id)?.url===a.url)clipApps.set(a.id,a);
-   render(true);
-  }
-  if(!persisted)toast(L('Язык изменён до обновления страницы','Language changed until you reload'));
- };
+function selectCountry(code){
+ country=code;save('region',code);sourceDate=undefined;
+ refreshLanguage(marketLanguage(country,englishOverride()));
 }
-function dismissLanguages(e){
- if(!languages.hidden&&!language.contains(e.target)&&!languages.contains(e.target))showLanguages(false);
-}
-document.addEventListener('pointerdown',dismissLanguages);
-document.addEventListener('focusin',dismissLanguages);
-document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&!languages.hidden){e.preventDefault();showLanguages(false,true)}
-});
 translateChrome();
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 document.addEventListener('pointerdown',e=>{
@@ -149,7 +105,7 @@ document.addEventListener('pointerdown',e=>{
  item.animate([{scale:'1'},{scale:'.93',offset:.28},{scale:'1.026',offset:.7},{scale:'1'}],{duration:285});
  if(e.pointerType==='touch')navigator.vibrate?.(8);
 });
-let config,items=[],store='direct',offline=false,downloaded=false,query='',category='Все',country=pref('region')||'RU',view=0;
+let config,items=[],store='direct',offline=false,downloaded=false,query='',category='Все',view=0;
 const by=id=>items.find(a=>a.id===id);
 function readSaved(){
  try{
@@ -270,27 +226,41 @@ function badge(a,cls='icon'){
  let im=el('img',cls);const version=config.iconVersion||config.mediaVersion;im.src='/brand/'+a.id+'.png'+(version?'?v='+version:'');im.alt='';im.loading='lazy';return im;
 }
 const installation=new Set();
-let appPrompt;
-// Только документ с манифестом выбранного приложения. Событие витрины установило бы сам NoStore.
-if(scopedId&&window.top===window){
+let appPrompt,confirmedHere=false,requestingPrompt=false;
+// Root prompt installs NoStore; scoped prompt installs only the selected app.
+if((scopedId||android)&&window.top===window){
  addEventListener('beforeinstallprompt',event=>{
   if(typeof event.prompt!=='function'||matchMedia('(display-mode: standalone)').matches)return;
-  event.preventDefault();
-  appPrompt=event;
-  if(config)render();
+  event.preventDefault();appPrompt=event;
+  if(config)render(true);
  });
  addEventListener('appinstalled',()=>{
-  metric(scopedId===board?'board-confirmed':'screen-confirmed');appPrompt=null;
-  if(config)render();
+  metric(scopedId===board?'board-confirmed':scopedId?'screen-confirmed':'store-confirmed');
+  confirmedHere=true;appPrompt=null;
+  toast(L('Установка подтверждена браузером','Installation confirmed by browser'));
+  if(config)render(true);
  });
 }
+async function useCurrentPrompt(button){
+ if(requestingPrompt||!appPrompt)return;
+ const prompt=appPrompt;appPrompt=null;requestingPrompt=true;
+ const result=await requestCurrentPrompt(prompt,button,L);
+ requestingPrompt=false;
+ if(!confirmedHere)toast(result==='requested'?L('Установка запрошена в браузере','Browser installation requested'):result==='cancelled'?cancelled:installError);
+ if(config)render(true);
+}
+const androidGuide=a=>openAndroidGuide(a,{scopedId,L,t,valid,toast,unavailable,el,btn,launchers:config.launchers});
+function storeInstallControl(){
+ if(!android||scopedId||offline||confirmedHere||matchMedia('(display-mode: standalone)').matches)return;
+ const b=btn(L('Установить NoStore','Install NoStore'),()=>appPrompt?useCurrentPrompt(b):androidGuide(null),'glass action store-install');
+ b.disabled=requestingPrompt;screen.append(b);
+}
 function modeFor(a){
- if(offline)return null;
- if(apple)return null;
+ if(offline||apple)return null;
  const mode=installMode(targetFor(a,config,location.origin),window);
  if(scopedId===a.id&&inside(a)&&appPrompt)return 'prompt';
  if(mode)return mode;
- return null;
+ return androidInstallPlan({android,offline,approved:clipApps.get(a.id)?.url===a.url,inside:inside(a),scoped:scopedId===a.id,prompt:!!appPrompt,api:mode});
 }
 function productHref(a){
  if(inside(a)&&!offline&&!config.dynamic){
@@ -317,18 +287,11 @@ function installControl(a,mode){
  const label=homeLabel;
  const b=btn(label,async()=>{
   if(installation.has(a.id))return;
+  if(mode==='android-product'){if(matchMedia('(display-mode: standalone)').matches)window.open(productHref(a),'_blank','noopener');else location.assign(productHref(a));return}
+  if(mode==='android-guide'){androidGuide(a);return}
   if(mode==='prompt'){
-   const prompt=appPrompt;
-   if(!prompt||scopedId!==a.id)return;
-   appPrompt=null;b.disabled=true;metric(scopedId===board?'board-attempt':'screen-attempt');
-   try{
-    const choice=await prompt.prompt();
-    if((choice||await prompt.userChoice)?.outcome==='dismissed'){
-     metric(scopedId===board?'board-cancelled':'screen-cancelled');toast(cancelled);
-    }
-   }catch{metric(scopedId===board?'board-error':'screen-error');toast(installError)}
-   finally{if(b.isConnected)render()}
-   return;
+   if(scopedId!==a.id)return;
+   await useCurrentPrompt(b);return;
   }
   installation.add(a.id);b.disabled=true;metric('install-attempt');
   const result=await requestInstall(navigator,target);
@@ -470,9 +433,10 @@ function profilePicker(a){
 function action(a,detail=false){
  const wrap=el('div','controls'),pair=el('div','pair');
  const mode=modeFor(a);
- const install=canProfile(a)?btn(homeLabel,()=>profilePicker(a),'glass action primary'):mode?installControl(a,mode):el('button','glass action primary',homeLabel);
- install.setAttribute('aria-label',homeLabel+' · '+a.name);
- if(!mode&&!canProfile(a)){
+ const confirmed=android&&scopedId===a.id&&confirmedHere;
+ const install=confirmed?btn(t('Открыть'),()=>location.assign(local(a)?'/studio/board':'/run/'+a.id+'/'),'glass action primary'):canProfile(a)?btn(homeLabel,()=>profilePicker(a),'glass action primary'):mode?installControl(a,mode):el('button','glass action primary',homeLabel);
+ install.setAttribute('aria-label',(confirmed?t('Открыть'):homeLabel)+' · '+a.name);
+ if(!confirmed&&!mode&&!canProfile(a)){
   install.disabled=true;
   const why=offline?L('Нет сети','Offline'):apple?(config.profiles?L('Адрес ещё не проверен для профиля','Not approved for profiles yet'):L('В этой версии профили отключены','Profiles are disabled in this version')):installError;
   install.title=why;
@@ -589,7 +553,7 @@ function storefront(){
  screen.append(banner);
 }
 function legacyHome(){
- if(!offline)storefront();
+ if(!offline){storefront();storeInstallControl()}
  const find=link(L('Поиск приложений и игр','Search apps and games'),'#search','find glass');
  find.insertAdjacentHTML('afterbegin',svg('search'));
  if(!config.dynamic)find.append(el('span','catalog-count',String(items.length)));
@@ -605,7 +569,7 @@ function legacyHome(){
    if(token!==view)return;
    const regional=rows.filter(a=>!used.has(a.id)).slice(0,6);
    section(countryName(country),regional,slot);
-   if(regional.length)slot.append(attribution(asOf));
+   if(regional.length)sourceDate=asOf;
   }).catch(()=>{});
  }
  if(editors.length){
@@ -638,7 +602,7 @@ function marketPicker(){
  const holder=el('div','home-country'),sel=el('select','country');
  sel.setAttribute('aria-label',L('Выбрать страну','Select country'));
  for(const code of ['GLOBAL',...(config.countries||[]).filter(c=>c!=='GLOBAL').sort((a,b)=>countryName(a).localeCompare(countryName(b),root.lang))])sel.add(new Option(flag(code)+' '+countryName(code),code));
- sel.value=country;sel.onchange=()=>{country=sel.value;save('region',country);render()};
+ sel.value=country;sel.onchange=()=>{selectCountry(sel.value);render(true)};
  holder.append(sel);return holder;
 }
 function categoryBar(rows,active){
@@ -658,7 +622,7 @@ function shelfWithMore(title,rows,count,target,container){
 async function home(selected=null){
  if(!config.staticRankings){legacyHome();return}
  const token=view;
- if(!selected)storefront();
+ if(!selected){storefront();storeInstallControl()}
  screen.append(marketPicker());
  const slot=el('div','home-catalog');screen.append(slot);
  try{
@@ -682,7 +646,7 @@ async function home(selected=null){
     shelfWithMore(t(name),group.slice(0,5),group.length,categoryHref(name),slot);
    }
   }
-  if(asOf)slot.append(attribution(asOf));
+  if(asOf)sourceDate=asOf;
   for(const offer of config.offers||[]){
    const linkAd=link(L('Реклама · ','Ad · ')+offer.advertiser+' · '+offer.name+' · erid '+offer.erid,offer.url,'ad');
    linkAd.rel='sponsored noreferrer';linkAd.target='_blank';linkAd.onclick=()=>record('click',{id:offer.id});slot.append(linkAd);
@@ -714,8 +678,8 @@ function countryName(code){
 function attribution(date){
  const note=el('small','source sub');
  note.append(L('По данным ','Source · '),link('NetAPI','https://netapi.com/'),' · ',
-  link('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'),' · ',
-  new Date(date+'T00:00:00Z').toLocaleDateString(root.lang,{timeZone:'UTC'}));
+  link('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'),...(date?[' · ']:[]),
+  ...(date?[new Date(date+'T00:00:00Z').toLocaleDateString(root.lang,{timeZone:'UTC'})]:[]));
  return note;
 }
 function browse(games,token,retained,arcadeOnly=''){
@@ -742,7 +706,7 @@ function browse(games,token,retained,arcadeOnly=''){
   for(const [code,label] of sorted)sel.add(new Option(label,code));
   sel.value=country;
   const holder=el('div','market-select glass');
-  holder.insertAdjacentHTML('afterbegin',$('#language-title svg').outerHTML);
+  holder.insertAdjacentHTML('afterbegin',svg('globe'));
   holder.append(sel);market.append(holder,status);
  }
  function chips(scope){
@@ -791,13 +755,13 @@ function browse(games,token,retained,arcadeOnly=''){
   if(n!==sequence||token!==view)return;
   if(!cursor)results.replaceChildren();
   if(!config.dynamic)status.textContent=(country==='GLOBAL'||retroGames(rows).length||rows.some(a=>a.globalAvailability===true)?L('Найдено','Results'):L('Популярные','Popular'))+' · '+rows.length;
-  if(asOf)results.append(attribution(asOf));
+  if(asOf)sourceDate=asOf;
   section('',rows,results);
   if(!rows.length&&!cursor){
    results.append(el('p','sub',L('Ничего не найдено','No results')));
    if(!arcadeOnly&&(country!=='GLOBAL'||(!games&&cat!=='Все')))results.append(btn(L('Искать во всём каталоге','Search all apps'),()=>{
-    country=sel.value='GLOBAL';save('region',country);
-    if(!games){category=cat='Все';displayedRegion=undefined;update()}
+    selectCountry('GLOBAL');sel.value='GLOBAL';
+    if(!games){category=cat='Все';displayedRegion=undefined;render(true)}
     else{category='Все';query=q;location.hash='search'}
    },'plain'));
   }
@@ -807,7 +771,7 @@ function browse(games,token,retained,arcadeOnly=''){
   if(config.dynamic)request('/api/v1/regions').then(data=>setRegions(data.regions)).catch(()=>{});
   else if(config.countries?.length)setRegions(config.countries);
  }
- sel.onchange=()=>{country=sel.value;save('region',country);update()};
+ sel.onchange=()=>{selectCountry(sel.value);render(true)};
  let delay;
  input.oninput=()=>{clearTimeout(delay);if(config.dynamic)delay=setTimeout(update,230);else update()};
  update();
@@ -907,6 +871,7 @@ async function render(translate=false){
  const token=++view;
  screen.replaceChildren();document.title='NoStore';
  const [page,id]=scopedId?['app',scopedId]:location.hash.slice(1).split('/');
+ qrButton.hidden=!!page&&page!=='home';
  screen.className=page==='app'?'detail':'';
  nav.querySelectorAll('a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+(page==='category'?'home':page||'home')?'page':'false'));
  if(offline){
@@ -943,7 +908,7 @@ async function refreshCatalog(first){
  try{
   config=await loadCatalog();if(config.offline)throw Error('offline');offline=!navigator.onLine;
   audiences.clear();
-  if(!config.dynamic&&!config.countries?.includes(country))country='GLOBAL';
+  if(!config.dynamic&&country!=='GLOBAL'&&!config.countries?.includes(country)){country='GLOBAL';refreshLanguage('en')}
   items=[...config.catalog,...config.directory];
   clipApps=new Map((config.dynamic?config.catalog:items).map(a=>[a.id,a]));
   for(const a of items)a.localized=t(a.category);

@@ -47,3 +47,18 @@ export function qr(value){
  let d='';matrix(value).forEach((row,y)=>row.forEach((v,x)=>{if(v)d+='M'+(x+4)+' '+(y+4)+'h1v1h-1Z'}));
  return '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" viewBox="0 0 45 45" shape-rendering="crispEdges"><rect width="45" height="45" fill="white"/><path d="'+d+'"/></svg>';
 }
+export function showStoreQr(qrButton,closeLabel){
+ const d=document.createElement('dialog');d.className='store-qr-dialog';d.setAttribute('aria-label','NoStore QR');
+ const close=document.createElement('button');close.className='qr-dismiss';close.onclick=()=>d.close();close.setAttribute('aria-label',closeLabel);
+ close.innerHTML=qr('https://nostore.store/');
+ d.append(close);d.onclick=()=>d.close();
+ d.addEventListener('close',()=>{d.remove();qrButton.focus({preventScroll:true})},{once:true});
+ document.body.append(d);d.showModal();close.focus();
+}
+
+export function showStoreAbout({el,btn,L,t,attribution,sourceDate}){
+ const d=el('dialog','picker about-store');d.setAttribute('aria-label',L('О NoStore','About NoStore'));
+ d.append(el('h2','',L('О NoStore','About NoStore')),attribution(sourceDate));
+ d.append(btn(t('Закрыть'),()=>d.close(),'glass action'));
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
+}

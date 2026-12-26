@@ -4,21 +4,19 @@
 <meta name="theme-color" content="#f6f7fb"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Photopea"><meta name="description" content="NoStore — веб-приложения и игры.">
 <link rel="manifest" href="/run/web-873756fbe9/manifest.webmanifest"><link rel="apple-touch-icon" href="/run/web-873756fbe9/icon-192.png">
-<link rel="icon" href="/run/web-873756fbe9/icon-192.png"><link rel="stylesheet" href="/store.css?v=0f733691b7893c83">
-<title>Photopea</title><script type="module" src="/app.js?v=0f733691b7893c83"></script></head>
+<link rel="icon" href="/run/web-873756fbe9/icon-192.png"><link rel="stylesheet" href="/store.css?v=1f980021fba609af">
+<title>Photopea</title><script type="module" src="/app.js?v=1f980021fba609af"></script></head>
 <body><main><header><a class="brand" href="/#home"><img src="/run/web-873756fbe9/icon-192.png" width="36" height="36" alt="">NoStore</a>
-<div class="preferences">
- <div class="switches glass">
-  <button id="language" type="button" aria-expanded="false" aria-controls="languages" aria-label="Язык"><span>RU</span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-  <div id="languages" role="group" aria-labelledby="language-title" hidden>
-   <div id="language-title"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M2.5 12h19M4.6 6.4Q12 10 19.4 6.4M4.6 17.6Q12 14 19.4 17.6"/></svg><span>Язык</span></div>
-   <button type="button" lang="ru">Русский</button>
-   <button type="button" lang="en">English</button>
+<div class="header-actions">
+ <button id="store-qr" class="glass" type="button" aria-label="QR NoStore"></button>
+ <div class="preferences">
+  <div class="switches glass">
+   <button id="language" type="button" aria-label="English" aria-pressed="false" hidden>ENG</button>
+   <button id="theme" type="button" aria-label="Тема"></button>
   </div>
-  <button id="theme" type="button" aria-label="Тема"></button>
  </div>
 </div></header>
 <div id="screen"><p role="status">Загрузка каталога… / Loading catalog…</p><a href="">Повторить / Retry</a></div>
-<footer><a href="/partners">Для магазинов</a></footer></main>
+<footer><a href="/partners">Для магазинов</a><button type="button" id="about-store" class="plain">О NoStore</button></footer></main>
 <nav class="glass"></nav><div role="status" id="toast" hidden></div>
 </body></html>
