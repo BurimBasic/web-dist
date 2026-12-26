@@ -60,6 +60,7 @@ export function localize(){
 }
 
 export const copy={
+ 'RemoteAdmin':['Удалённый рабочий стол и управление','Remote desktop and management','Веб-интерфейс RemoteAdmin для удалённого рабочего стола и управления авторизованными устройствами. Требуется вход в RemoteAdmin.','RemoteAdmin web interface for remote desktop and management of authorized devices. Sign-in to RemoteAdmin is required.'],
  'Excalidraw':['Доска для набросков','Sketchboard','Рисуйте от руки, соединяйте фигуры стрелками и сохраняйте схемы. Последний холст остаётся в этом браузере.','Draw, connect shapes and export diagrams. Your last canvas stays in this browser.'],
  'Photopea':['Редактор фото и PSD','Photo & PSD editor','Обрезайте фотографии, работайте со слоями и экспортируйте результат в PNG или JPG.','Crop photos, edit layers and export PNG or JPG.'],
  'draw.io':['Схемы и диаграммы','Flowcharts & diagrams','Соберите блок-схему или карту проекта. Последняя схема хранится в браузере.','Build a flowchart or a project map. The last diagram is stored in this browser.'],

@@ -55,10 +55,10 @@ export const arcadeGames=rows=>rows.filter(r=>r.category==='Игры'&&r.subcate
 export const dosGames=rows=>rows.filter(r=>r.category==='Игры'&&r.subcategory==='DOS');
 export const retroGames=rows=>rows.filter(r=>r.category==='Игры'&&['Аркадные автоматы','DOS'].includes(r.subcategory));
 export const retroSections=[['Аркадные автоматы','arcade',arcadeGames],['DOS','dos',dosGames]];
-// Editorial retro games are available in every country but never assigned a traffic rank.
-export function withArcadeGames(rows,catalog){
+// Editorial worldwide apps are available in every country, without a fabricated traffic rank.
+export function withWorldwideApps(rows,catalog){
  const seen=new Set(rows.map(a=>a.id));
- return [...rows,...retroGames(catalog).filter(a=>!seen.has(a.id))];
+ return [...rows,...catalog.filter(a=>!seen.has(a.id)&&(a.globalAvailability===true||(a.category==='Игры'&&['Аркадные автоматы','DOS'].includes(a.subcategory))))];
 }
 export function lookup(rows,term,category='Все'){
  const scope=category==='Все'?rows:rows.filter(r=>r.category===category);

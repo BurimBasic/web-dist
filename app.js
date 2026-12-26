@@ -1,6 +1,6 @@
-import {targetFor,installMode,requestInstall,metric} from './install.js?v=ffeda290d52cbcdb';
-import {lookup,retroGames,retroSections,withArcadeGames} from './search.js?v=ffeda290d52cbcdb';
-import {en,t,pref,setLanguage,copy} from './i18n.js?v=ffeda290d52cbcdb';
+import {targetFor,installMode,requestInstall,metric} from './install.js?v=0f733691b7893c83';
+import {lookup,retroGames,retroSections,withWorldwideApps} from './search.js?v=0f733691b7893c83';
+import {en,t,pref,setLanguage,copy} from './i18n.js?v=0f733691b7893c83';
 const $=s=>document.querySelector(s), L=(ru,eng)=>en?eng:ru;
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 
@@ -701,7 +701,7 @@ async function audience(code){
  const current=new Map(items.map(a=>[a.id,a]));
  const ranks=new Map(entries),rows=entries.map(([id])=>current.get(id)).filter(Boolean);
  if(code==='GLOBAL')rows.push(...items.filter(a=>!ranks.has(a.id)));
- return {rows:withArcadeGames(rows,items),asOf,ranks};
+ return {rows:withWorldwideApps(rows,items),asOf,ranks};
 }
 const regionNames=new Map();
 function countryName(code){
@@ -790,7 +790,7 @@ function browse(games,token,retained,arcadeOnly=''){
   }
   if(n!==sequence||token!==view)return;
   if(!cursor)results.replaceChildren();
-  if(!config.dynamic)status.textContent=(country==='GLOBAL'||retroGames(rows).length?L('Найдено','Results'):L('Популярные','Popular'))+' · '+rows.length;
+  if(!config.dynamic)status.textContent=(country==='GLOBAL'||retroGames(rows).length||rows.some(a=>a.globalAvailability===true)?L('Найдено','Results'):L('Популярные','Popular'))+' · '+rows.length;
   if(asOf)results.append(attribution(asOf));
   section('',rows,results);
   if(!rows.length&&!cursor){
