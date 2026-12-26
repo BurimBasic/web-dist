@@ -1,6 +1,6 @@
-import {targetFor,installMode,requestInstall,metric} from './install.js?v=7e41fae520b4095f';
-import {lookup,retroGames,retroSections,withArcadeGames} from './search.js?v=7e41fae520b4095f';
-import {en,t,pref,setLanguage,copy} from './i18n.js?v=7e41fae520b4095f';
+import {targetFor,installMode,requestInstall,metric} from './install.js?v=ffeda290d52cbcdb';
+import {lookup,retroGames,retroSections,withArcadeGames} from './search.js?v=ffeda290d52cbcdb';
+import {en,t,pref,setLanguage,copy} from './i18n.js?v=ffeda290d52cbcdb';
 const $=s=>document.querySelector(s), L=(ru,eng)=>en?eng:ru;
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 
@@ -836,6 +836,7 @@ function product(a){
   if(!credit||!description.isConnected)return;
   const note=el('small','sub',L('Иконка: ','Icon: ')+credit.author+' · ');
   for(const [text,url] of [[L('Источник','Source'),credit.source],[L('Оригинал','Original'),credit.original],[credit.license,credit.licenseUrl]]){
+   if(!url){if(text)note.append(document.createTextNode(text+' · '));continue;}
    const anchor=link(text,url);anchor.target='_blank';anchor.rel='noopener noreferrer';note.append(anchor,document.createTextNode(' · '));
   }
   note.append(document.createTextNode(credit.version));

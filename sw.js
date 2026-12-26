@@ -1,4 +1,4 @@
-const shell='nostore-shell-2.8.0-7e41fae520b4095f',pack='nostore-board-1';
+const shell='nostore-shell-2.8.0-ffeda290d52cbcdb',pack='nostore-board-1';
 const files=['/','/store.css','/app.js','/install.js','/board-install.js','/search.js','/i18n.js','/icons/nostore.png','/manifest.webmanifest'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  await (await caches.open(shell)).addAll(files.map(path=>new Request(path,{cache:'reload'})));
