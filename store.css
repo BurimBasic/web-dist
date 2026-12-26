@@ -392,3 +392,6 @@ nav [aria-current=page]{background:#387dff18}
 .web-launcher .icon{width:88px;height:88px;margin-top:8px}
 .web-launcher .action{padding:10px 20px;justify-content:center;min-height:44px;width:100%}
 .web-launcher [hidden]{display:none}
+
+
+.android-companion{display:flex;align-items:center;gap:12px;justify-content:center;margin-block:8px}.android-companion .store-install{margin:0}.android-companion .plain{padding:10px}

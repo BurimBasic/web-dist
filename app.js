@@ -1,7 +1,7 @@
-import {targetFor,installMode,requestInstall,metric,platformFor,androidInstallPlan,requestCurrentPrompt,openAndroidGuide} from './install.js?v=0b73b587d64a920f';
-import {lookup,retroGames,retroSections,withWorldwideApps} from './search.js?v=0b73b587d64a920f';
-import {en,language as locale,t,pref,setLanguage,copy,local as L,initialCountry,countryLanguage,marketLanguage,foldPreferences} from './i18n.js?v=0b73b587d64a920f';
-import {showStoreQr,showStoreAbout} from './qr.js?v=0b73b587d64a920f';
+import {targetFor,installMode,requestInstall,metric,platformFor,androidInstallPlan,requestCurrentPrompt,androidLaunchTarget,createAndroidFlow} from './install.js?v=52b9bba5548a010e';
+import {lookup,retroGames,retroSections,withWorldwideApps} from './search.js?v=52b9bba5548a010e';
+import {en,language as locale,t,pref,setLanguage,copy,local as L,initialCountry,countryLanguage,marketLanguage,foldPreferences} from './i18n.js?v=52b9bba5548a010e';
+import {showStoreQr,showStoreAbout} from './qr.js?v=52b9bba5548a010e';
 const $=s=>document.querySelector(s);
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 let country=initialCountry(pref('region'),navigator.language);
@@ -228,7 +228,7 @@ function badge(a,cls='icon'){
 const installation=new Set();
 let appPrompt,confirmedHere=false,requestingPrompt=false;
 // Root prompt installs NoStore; scoped prompt installs only the selected app.
-if((scopedId||android)&&window.top===window){
+if(!android&&scopedId&&window.top===window){
  addEventListener('beforeinstallprompt',event=>{
   if(typeof event.prompt!=='function'||matchMedia('(display-mode: standalone)').matches)return;
   event.preventDefault();appPrompt=event;
@@ -249,18 +249,15 @@ async function useCurrentPrompt(button){
  if(!confirmedHere)toast(result==='requested'?L('Установка запрошена в браузере','Browser installation requested'):result==='cancelled'?cancelled:installError);
  if(config)render(true);
 }
-const androidGuide=a=>openAndroidGuide(a,{scopedId,L,t,valid,toast,unavailable,el,btn,launchers:config.launchers});
-function storeInstallControl(){
- if(!android||scopedId||offline||confirmedHere||matchMedia('(display-mode: standalone)').matches)return;
- const b=btn(L('Установить NoStore','Install NoStore'),()=>appPrompt?useCurrentPrompt(b):androidGuide(null),'glass action store-install');
- b.disabled=requestingPrompt;screen.append(b);
-}
+const androidFlow=android?createAndroidFlow(window,{scopedId,L,t,toast,btn,el,refresh:()=>{if(config)render(true)}}):null;
+const androidTarget=a=>androidLaunchTarget(a,config,location.origin,productHref(a));
+const installTarget=a=>targetFor(a,config,location.origin)||(android?androidTarget(a):null);
 function modeFor(a){
- if(offline||apple)return null;
- const mode=installMode(targetFor(a,config,location.origin),window);
- if(scopedId===a.id&&inside(a)&&appPrompt)return 'prompt';
+ if(offline||apple||android&&clipApps.get(a.id)?.url!==a.url)return null;
+ const mode=installMode(installTarget(a),window);
+ if(scopedId===a.id&&inside(a)&&(androidFlow?.promptAvailable||appPrompt))return 'prompt';
  if(mode)return mode;
- return androidInstallPlan({android,offline,approved:clipApps.get(a.id)?.url===a.url,inside:inside(a),scoped:scopedId===a.id,prompt:!!appPrompt,api:mode});
+ return androidInstallPlan({android,offline,approved:clipApps.get(a.id)?.url===a.url,inside:inside(a),scoped:scopedId===a.id,prompt:!!androidFlow?.promptAvailable,api:mode,launchers:config.launchers});
 }
 function productHref(a){
  if(inside(a)&&!offline&&!config.dynamic){
@@ -269,7 +266,7 @@ function productHref(a){
  return '#app/'+a.id;
 }
 function installControl(a,mode){
- const target=targetFor(a,config,location.origin);
+ const target=installTarget(a);
  if(mode==='element'){
   const control=el('install');control.setAttribute('aria-label',homeLabel+' · '+a.name);
   control.setAttribute('manifest',target.manifest);
@@ -277,7 +274,7 @@ function installControl(a,mode){
   control.addEventListener('installresult',event=>{
    metric('install-attempt');
    // Браузер может открыть ранее установленное приложение.
-   if(event.result==='success'){metric('install-or-open');return}
+   if(event.result==='success'){metric('install-or-open');androidFlow?.offer();return}
    const aborted=event.result==='aborted';
    metric(aborted?'install-cancelled':'install-unavailable');
    if(control.isConnected)toast(aborted?cancelled:installError);
@@ -287,17 +284,18 @@ function installControl(a,mode){
  const label=homeLabel;
  const b=btn(label,async()=>{
   if(installation.has(a.id))return;
-  if(mode==='android-product'){if(matchMedia('(display-mode: standalone)').matches)window.open(productHref(a),'_blank','noopener');else location.assign(productHref(a));return}
-  if(mode==='android-guide'){androidGuide(a);return}
+  if(mode==='android-direct'){await androidFlow.direct(androidTarget(a),b);return}
+  if(mode==='android-local'){await androidFlow.prompt(b);return}
   if(mode==='prompt'){
    if(scopedId!==a.id)return;
-   await useCurrentPrompt(b);return;
+   await (androidFlow?androidFlow.prompt(b):useCurrentPrompt(b));return;
   }
   installation.add(a.id);b.disabled=true;metric('install-attempt');
   const result=await requestInstall(navigator,target);
   installation.delete(a.id);b.disabled=false;
   if(b.isConnected&&document.activeElement===document.body)b.focus({preventScroll:true});
   metric(result==='install-or-open'?result:'install-'+result);
+  if(result==='install-or-open')androidFlow?.offer();
   if(b.isConnected&&result!=='install-or-open')toast(result==='cancelled'?cancelled:installError);
  },'glass action primary');
  b.ariaLabel=label+' · '+a.name;return b;
@@ -433,7 +431,7 @@ function profilePicker(a){
 function action(a,detail=false){
  const wrap=el('div','controls'),pair=el('div','pair');
  const mode=modeFor(a);
- const confirmed=android&&scopedId===a.id&&confirmedHere;
+ const confirmed=android&&scopedId===a.id&&androidFlow.confirmed;
  const install=confirmed?btn(t('Открыть'),()=>location.assign(local(a)?'/studio/board':'/run/'+a.id+'/'),'glass action primary'):canProfile(a)?btn(homeLabel,()=>profilePicker(a),'glass action primary'):mode?installControl(a,mode):el('button','glass action primary',homeLabel);
  install.setAttribute('aria-label',(confirmed?t('Открыть'):homeLabel)+' · '+a.name);
  if(!confirmed&&!mode&&!canProfile(a)){
@@ -553,7 +551,7 @@ function storefront(){
  screen.append(banner);
 }
 function legacyHome(){
- if(!offline){storefront();storeInstallControl()}
+ if(!offline){storefront()}
  const find=link(L('Поиск приложений и игр','Search apps and games'),'#search','find glass');
  find.insertAdjacentHTML('afterbegin',svg('search'));
  if(!config.dynamic)find.append(el('span','catalog-count',String(items.length)));
@@ -622,7 +620,7 @@ function shelfWithMore(title,rows,count,target,container){
 async function home(selected=null){
  if(!config.staticRankings){legacyHome();return}
  const token=view;
- if(!selected){storefront();storeInstallControl()}
+ if(!selected){storefront()}
  screen.append(marketPicker());
  const slot=el('div','home-catalog');screen.append(slot);
  try{
@@ -869,7 +867,7 @@ function shareTest(){
 async function render(translate=false){
  const retained=translate?screen.querySelector('.filters input')?.value:undefined;
  const token=++view;
- screen.replaceChildren();document.title='NoStore';
+ screen.replaceChildren();document.title='NoStore';androidFlow?.control(offline);
  const [page,id]=scopedId?['app',scopedId]:location.hash.slice(1).split('/');
  qrButton.hidden=!!page&&page!=='home';
  screen.className=page==='app'?'detail':'';
@@ -935,3 +933,4 @@ addEventListener('online',resume);
 addEventListener('pageshow',e=>{if(e.persisted)resume()});
 document.addEventListener('visibilitychange',resume);
 init(true);
+
