@@ -12,7 +12,7 @@ const synonyms={
  'Связь':'communication общение','Карты':'maps навигация','Видео':'video видео',
  'Образование':'education обучение учёба','Новости':'news пресса','Соцсети':'social социальные сети',
  'Здоровье':'health медицина','Путешествия':'travel поездки','Инструменты':'tools утилиты',
- 'Музыка':'music аудио','Работа':'work productivity','Досуг':'entertainment','Полезное':'essentials'
+ 'Музыка':'music аудио','Работа':'work productivity','Досуг':'entertainment','Полезное':'essentials','Прочее':'other miscellaneous разное'
 };
 const splitQuery=s=>s.split(/[\s,;]+/u).map(fold).filter(Boolean);
 const searchIndex=new WeakMap();
@@ -96,3 +96,4 @@ export function lookup(rows,term,category='Все'){
  if(!/^[a-zа-я]{4,40}$/.test(q))return [];
  return scope.filter(r=>fields(r).titles.some(t=>near(q,t)));
 }
+

@@ -1,7 +1,7 @@
 // A distinct NoStore web launcher, not a copy of the publisher's app.
 // Navigation goes to the reviewed URL in the anchor; no proxy or injected login.
-import {initialCountry,marketLanguage,setLanguage,pref,local as L,t} from './i18n.js?v=1f980021fba609af';
-import {metric,promptChoice,platformFor} from './install.js?v=1f980021fba609af';
+import {initialCountry,marketLanguage,setLanguage,pref,local as L,t} from './i18n.js?v=0b73b587d64a920f';
+import {metric,promptChoice,platformFor} from './install.js?v=0b73b587d64a920f';
 const country=initialCountry(pref('region'),navigator.language);
 setLanguage(marketLanguage(country,pref('nostore-english-'+country)==='1'));
 document.documentElement.lang=marketLanguage(country,pref('nostore-english-'+country)==='1');

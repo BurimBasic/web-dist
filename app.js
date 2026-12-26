@@ -1,7 +1,7 @@
-import {targetFor,installMode,requestInstall,metric,platformFor,androidInstallPlan,requestCurrentPrompt,openAndroidGuide} from './install.js?v=1f980021fba609af';
-import {lookup,retroGames,retroSections,withWorldwideApps} from './search.js?v=1f980021fba609af';
-import {en,language as locale,t,pref,setLanguage,copy,local as L,initialCountry,countryLanguage,marketLanguage,foldPreferences} from './i18n.js?v=1f980021fba609af';
-import {showStoreQr,showStoreAbout} from './qr.js?v=1f980021fba609af';
+import {targetFor,installMode,requestInstall,metric,platformFor,androidInstallPlan,requestCurrentPrompt,openAndroidGuide} from './install.js?v=0b73b587d64a920f';
+import {lookup,retroGames,retroSections,withWorldwideApps} from './search.js?v=0b73b587d64a920f';
+import {en,language as locale,t,pref,setLanguage,copy,local as L,initialCountry,countryLanguage,marketLanguage,foldPreferences} from './i18n.js?v=0b73b587d64a920f';
+import {showStoreQr,showStoreAbout} from './qr.js?v=0b73b587d64a920f';
 const $=s=>document.querySelector(s);
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 let country=initialCountry(pref('region'),navigator.language);
