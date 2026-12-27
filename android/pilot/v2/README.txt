@@ -1,0 +1,1 @@
+NoStore Test 2, test-signed Android 9+ packages. Uninstall the earlier NoStore pilot APK before installing one of these variants, because the test certificate has changed. Open the NoStore Test 2 icon. The signed storefront shell uses native pin/open commands, not PWA bookmarks. Production site unchanged; physical acceptance pending.
