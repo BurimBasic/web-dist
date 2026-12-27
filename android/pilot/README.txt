@@ -1,0 +1,1 @@
+NoStore Android pilot 2026-12-27. Test-signed packages, not production release. Android 9+. Install only one variant. Each contains NoStore and the selected web application. NoStore opens official web services. Test on a real device before production release.
