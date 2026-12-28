@@ -16,7 +16,14 @@ export function setLanguage(code){
 }
 export const local=(ru,eng)=>language==='de'?(german[eng]??eng):language==='en'?eng:ru;
 
+export function gameCompatibility(status){
+ if(status==='declared')return local('Сенсорное управление заявлено; запуск WebClip на iPhone ещё не проверен.','Touch input declared; iPhone WebClip playback not yet verified.');
+ if(status==='desktop')return local('Версия для ПК; мобильное управление не подтверждено.','Desktop version; mobile controls are not confirmed.');
+ return local('Мобильная совместимость пока не подтверждена.','Mobile compatibility not yet confirmed.');
+}
+
 const labels={
+ 'Популярные':'Popular','Новинки':'New releases','Шутеры':'Shooters','Гонки':'Racing','RPG и MMORPG':'RPG and MMORPG','Стратегии':'Strategy','Симуляторы':'Simulation','Приключения':'Adventure','Аркады':'Arcade','Головоломки':'Puzzles','Спорт':'Sports','Прочие игры':'Other games',
  'Установить':'Install','Сайт':'Site',
  'Каталог':'Browse','Для магазинов':'For stores','Торговая точка':'Store','Печать карточки':'Print card','Скачать QR':'Download QR',
  'Статистика точки':'Store stats','Ключ точки':'Store key','Показать':'Show','Обновить':'Refresh','на экране iPhone':'on your iPhone',
@@ -137,5 +144,6 @@ preferences.addEventListener('focusout',()=>queueMicrotask(scheduleFold));
 expandPreferences();
 return reveal;
 }
+
 
 

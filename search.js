@@ -55,6 +55,17 @@ export const arcadeGames=rows=>rows.filter(r=>r.category==='Игры'&&r.subcate
 export const dosGames=rows=>rows.filter(r=>r.category==='Игры'&&r.subcategory==='DOS');
 export const retroGames=rows=>rows.filter(r=>r.category==='Игры'&&['Аркадные автоматы','DOS'].includes(r.subcategory));
 export const retroSections=[['Аркадные автоматы','arcade',arcadeGames],['DOS','dos',dosGames]];
+export const modernGames=rows=>rows.filter(r=>r.category==='Игры'&&r.modernGame===true);
+export const gameHighlights=rows=>modernGames(rows).filter(r=>r.gameHighlight===true||r.gameFeed?.rank<=10);
+// Feed popularity ranks are local to each provider and never reused as country ranks.
+export const newGames=rows=>{const cutoff=new Date();cutoff.setUTCMonth(cutoff.getUTCMonth()-18);const since=cutoff.toISOString().slice(0,7);return modernGames(rows).filter(r=>r.gameReleased>=since).sort((a,b)=>b.gameReleased.localeCompare(a.gameReleased))};
+const genres=[['Шутеры','shooters'],['Гонки','racing'],['RPG и MMORPG','rpg'],['Стратегии','strategy'],['Симуляторы','simulation'],['Приключения','adventure'],['Аркады','modern-arcade'],['Головоломки','puzzles'],['Спорт','sports'],['Прочие игры','other-games']];
+export const gameSections=[['Популярные','popular',gameHighlights],['Новинки','new',newGames],...genres.map(([name,id])=>[name,id,rows=>modernGames(rows).filter(r=>r.subcategory===name)]),...retroSections];
+export const gameSectionsFor=rows=>gameSections.filter(([, , select])=>select(rows).length);
+export function gameShelf(rows,limit=5){
+ const highlights=gameHighlights(rows),used=new Set(highlights.map(r=>r.id));
+ return [...highlights,...modernGames(rows).filter(r=>!used.has(r.id)),...rows.filter(r=>r.category==='Игры'&&!r.modernGame)].slice(0,limit);
+}
 // Editorial worldwide apps are available in every country, without a fabricated traffic rank.
 export function withWorldwideApps(rows,catalog,country='GLOBAL'){
  const seen=new Set(rows.map(a=>a.id));
@@ -102,4 +113,5 @@ export function lookup(rows,term,category='Все'){
  if(!/^[a-zа-я]{4,40}$/.test(q))return [];
  return scope.filter(r=>fields(r).titles.some(t=>near(q,t)));
 }
+
 

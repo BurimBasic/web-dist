@@ -1,7 +1,7 @@
-import {targetFor,installMode,requestInstall,metric,platformFor,androidInstallPlan,requestCurrentPrompt,androidLaunchTarget,createAndroidFlow} from './install.js?v=f15ae0ff6f421d59';
-import {lookup,retroGames,retroSections,withWorldwideApps} from './search.js?v=f15ae0ff6f421d59';
-import {en,language as locale,t,pref,setLanguage,copy,local as L,initialCountry,countryLanguage,marketLanguage,foldPreferences} from './i18n.js?v=f15ae0ff6f421d59';
-import {showStoreQr,showStoreAbout} from './qr.js?v=f15ae0ff6f421d59';
+import {targetFor,installMode,requestInstall,metric,platformFor,androidInstallPlan,requestCurrentPrompt,androidLaunchTarget,createAndroidFlow} from './install.js?v=e3ba175fa21f9895';
+import {lookup,retroGames,gameSections,gameSectionsFor,gameShelf,withWorldwideApps} from './search.js?v=e3ba175fa21f9895';
+import {en,language as locale,t,pref,setLanguage,copy,local as L,initialCountry,countryLanguage,marketLanguage,foldPreferences,gameCompatibility} from './i18n.js?v=e3ba175fa21f9895';
+import {showStoreQr,showStoreAbout} from './qr.js?v=e3ba175fa21f9895';
 const $=s=>document.querySelector(s);
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 let country=initialCountry(pref('region'),navigator.language);
@@ -222,8 +222,13 @@ const tagline=a=>config.screens?.[a.id]?.[+en]||copy[a.name]?.[+en]||((!en||a.su
 const local=a=>a.id===board&&!!config.studio;
 const inside=a=>local(a)||Object.hasOwn(config.screens||{},a.id);
 function badge(a,cls='icon'){
- if(!config.brands.includes(a.id)){let x=el('span',cls+' fallback');x.innerHTML=svg(a.category==='Игры'?'games':'home');return x}
- let im=el('img',cls);const version=config.iconVersion||config.mediaVersion;im.src='/brand/'+a.id+'.png'+(version?'?v='+version:'');im.alt='';im.loading='lazy';im.addEventListener('error',()=>{const x=el('span',cls+' fallback');x.innerHTML=svg(a.category==='Игры'?'games':'home');im.replaceWith(x)},{once:true});return im;
+ const fallback=()=>{
+  const icon=el('span',cls+' fallback');icon.innerHTML=svg(a.category==='Игры'?'games':'home');return icon;
+ };
+ if(!config.brands.includes(a.id))return fallback();
+ const im=el('img',cls),version=config.iconVersion||config.mediaVersion;
+ im.src='/brand/'+a.id+'.png'+(version?'?v='+version:'');im.alt='';im.loading='lazy';
+ im.addEventListener('error',()=>im.replaceWith(fallback()),{once:true});return im;
 }
 const installation=new Set();
 let appPrompt,confirmedHere=false,requestingPrompt=false;
@@ -550,6 +555,12 @@ function storefront(){
  floating.forEach((app,i)=>{const tile=el('div','float f'+(i+1));tile.append(badge(app,''));art.append(tile)});
  screen.append(banner);
 }
+function showOffers(container){
+ for(const offer of config.offers||[]){
+  const ad=link(L('Реклама · ','Ad · ')+offer.advertiser+' · '+offer.name+' · erid '+offer.erid,offer.url,'ad');
+  ad.rel='sponsored noreferrer';ad.target='_blank';ad.onclick=()=>record('click',{id:offer.id});container.append(ad);
+ }
+}
 function legacyHome(){
  if(!offline){storefront()}
  const find=link(L('Поиск приложений и игр','Search apps and games'),'#search','find glass');
@@ -589,10 +600,7 @@ function legacyHome(){
  block(tabs.games,pick('Chess.com','Lichess','Sudoku'));
  block(L('Банки и покупки','Banking & shopping'),['sber','tbank','vtb','alfa','avito','ozon'].map(by));
  if(!screen.querySelector('.row'))section('',items.slice(0,12));
- for(const offer of config.offers||[]){
-  const a=link(L('Реклама · ','Ad · ')+offer.advertiser+' · '+offer.name+' · erid '+offer.erid,offer.url,'ad');
-  a.rel='sponsored noreferrer';a.target='_blank';a.onclick=()=>record('click',{id:offer.id});screen.append(a)
- }
+ showOffers(screen);
 }
 const categoryHref=name=>'#category/'+encodeURIComponent(name);
 function flag(code){return code==='GLOBAL'?'🌐':/^[A-Z]{2}$/.test(code)?String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0))):''}
@@ -630,25 +638,24 @@ async function home(selected=null){
   if(selected){
    const displayed=selected==='Все'?rows:rows.filter(a=>a.category===selected);
    const title=el('h1','category-heading',t(selected));title.append(el('span','sub',' · '+displayed.length));slot.append(title);
-   if(selected==='Игры'&&retroGames(items).length){
-    const sub=el('div','chips home-chips');for(const [name,id] of retroSections)sub.append(link(t(name),'#games/'+id,'glass category-chip'));slot.append(sub);
-   }
    if(selected==='Игры'){
-    for(const [name,,select] of retroSections)section(t(name),select(displayed),slot);section('',displayed.filter(a=>!a.subcategory),slot);
+    const sections=gameSectionsFor(displayed);
+    if(sections.length){
+     const sub=el('div','chips home-chips');for(const [name,id] of sections)sub.append(link(t(name),'#games/'+id,'glass category-chip'));slot.append(sub);
+    }
+    for(const [name,,select] of sections)section(t(name),select(displayed),slot);
+    section('',displayed.filter(a=>!a.subcategory),slot);
    }else section('',displayed,slot);
    if(!displayed.length)slot.append(el('p','sub',L('Нет приложений в этом рейтинге','No apps in this ranking')));
   }else{
    shelfWithMore(L('Все','All'),rows.slice(0,10),rows.length,categoryHref('Все'),slot);
    for(const name of new Set(rows.map(a=>a.category))){
     const group=rows.filter(a=>a.category===name);
-    shelfWithMore(t(name),group.slice(0,5),group.length,categoryHref(name),slot);
+    shelfWithMore(t(name),name==='Игры'?gameShelf(group):group.slice(0,5),group.length,categoryHref(name),slot);
    }
   }
   if(asOf)sourceDate=asOf;
-  for(const offer of config.offers||[]){
-   const linkAd=link(L('Реклама · ','Ad · ')+offer.advertiser+' · '+offer.name+' · erid '+offer.erid,offer.url,'ad');
-   linkAd.rel='sponsored noreferrer';linkAd.target='_blank';linkAd.onclick=()=>record('click',{id:offer.id});slot.append(linkAd);
-  }
+  showOffers(slot);
  }catch{if(token===view)slot.append(btn(L('Повторить','Try again'),()=>render(),'glass action'))}
 }
 const audiences=new Map();
@@ -688,8 +695,8 @@ function browse(games,token,retained,arcadeOnly=''){
  const filter=el('div','filters'),results=el('div'),choices=el('div','chips'),market=el('div','market');
  const status=el('span','sub');status.setAttribute('role','status');
  filter.append(input);screen.append(filter);if(!arcadeOnly)screen.append(market);screen.append(choices,results);
- if(games&&retroGames(items).length){
-  for(const [label,isArcade] of [[t('Все'),''],...retroSections.map(([name,id])=>[t(name),id])]){
+ if(games&&gameSectionsFor(items).length){
+  for(const [label,isArcade] of [[t('Все'),''],...gameSectionsFor(items).map(([name,id])=>[t(name),id])]){
    const b=btn(label,()=>{location.hash=isArcade?'games/'+isArcade:'games'},'glass');
    b.setAttribute('aria-pressed',String(isArcade===arcadeOnly));choices.append(b);
   }
@@ -730,7 +737,7 @@ function browse(games,token,retained,arcadeOnly=''){
   let rows,next,asOf;
   try{
    if(games&&arcadeOnly){
-    rows=lookup(retroSections.find(([,id])=>id===arcadeOnly)[2](items),q,'Игры');
+    rows=lookup(gameSections.find(([,id])=>id===arcadeOnly)[2](items),q,'Игры');
    }else if(config.dynamic){
     const data=await request('/api/v1/apps?'+new URLSearchParams({country,sort:'popular',category:cat==='Все'?'':cat,q,cursor,lang:en?'en':'ru',limit:40}));
     rows=data.apps;next=data.cursor;
@@ -807,6 +814,7 @@ function product(a){
  loadIconCredits().then(credits=>showCredit(credits[a.id])).catch(()=>{});
  if(config.staticRankings)productEvidence(a,description,view,!!(desc||a.provider));
  if(a.provider&&!en&&desc)screen.append(el('small','sub',a.provider));
+ if(a.modernGame)screen.append(el('p','sub',gameCompatibility(a.gameMobile)));
  if(a.category==='Банки')screen.append(el('p','sub',L('Перед входом проверьте адрес банка в браузере.','Check the bank domain in your browser before signing in.')));
  if(a.category==='Хостинги')screen.append(el('p','sub',L('Перед входом проверьте официальный адрес в браузере.','Check the official domain in your browser before signing in.')));
  section(L('Похожие приложения','Related apps'),items.filter(r=>r.category===a.category&&r.id!==a.id).slice(0,3));
@@ -885,7 +893,7 @@ async function render(translate=false){
  }else if(page==='category'){try{await home(decodeURIComponent(id||'Все'))}catch{await home()}}
  else if(page==='launch')quickLaunch();
  else if(page==='mine')await library(token);
- else if(page==='search'||page==='games')browse(page==='games',token,retained,page==='games'&&retroSections.some(([,key])=>key===id)?id:'');
+ else if(page==='search'||page==='games')browse(page==='games',token,retained,page==='games'&&gameSections.some(([,key])=>key===id)?id:'');
  else await home();
  if(!reduce.matches&&!screen.querySelector('install')&&screen.animate)screen.animate([{opacity:.42,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:245,easing:'ease-out'});
 }
@@ -934,4 +942,5 @@ addEventListener('online',resume);
 addEventListener('pageshow',e=>{if(e.persisted)resume()});
 document.addEventListener('visibilitychange',resume);
 init(true);
+
 
