@@ -1,7 +1,7 @@
-import {targetFor,installMode,requestInstall,metric,platformFor,androidInstallPlan,requestCurrentPrompt,androidLaunchTarget,createAndroidFlow} from './install.js?v=52b9bba5548a010e';
-import {lookup,retroGames,retroSections,withWorldwideApps} from './search.js?v=52b9bba5548a010e';
-import {en,language as locale,t,pref,setLanguage,copy,local as L,initialCountry,countryLanguage,marketLanguage,foldPreferences} from './i18n.js?v=52b9bba5548a010e';
-import {showStoreQr,showStoreAbout} from './qr.js?v=52b9bba5548a010e';
+import {targetFor,installMode,requestInstall,metric,platformFor,androidInstallPlan,requestCurrentPrompt,androidLaunchTarget,createAndroidFlow} from './install.js?v=f15ae0ff6f421d59';
+import {lookup,retroGames,retroSections,withWorldwideApps} from './search.js?v=f15ae0ff6f421d59';
+import {en,language as locale,t,pref,setLanguage,copy,local as L,initialCountry,countryLanguage,marketLanguage,foldPreferences} from './i18n.js?v=f15ae0ff6f421d59';
+import {showStoreQr,showStoreAbout} from './qr.js?v=f15ae0ff6f421d59';
 const $=s=>document.querySelector(s);
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 let country=initialCountry(pref('region'),navigator.language);
@@ -223,7 +223,7 @@ const local=a=>a.id===board&&!!config.studio;
 const inside=a=>local(a)||Object.hasOwn(config.screens||{},a.id);
 function badge(a,cls='icon'){
  if(!config.brands.includes(a.id)){let x=el('span',cls+' fallback');x.innerHTML=svg(a.category==='Игры'?'games':'home');return x}
- let im=el('img',cls);const version=config.iconVersion||config.mediaVersion;im.src='/brand/'+a.id+'.png'+(version?'?v='+version:'');im.alt='';im.loading='lazy';return im;
+ let im=el('img',cls);const version=config.iconVersion||config.mediaVersion;im.src='/brand/'+a.id+'.png'+(version?'?v='+version:'');im.alt='';im.loading='lazy';im.addEventListener('error',()=>{const x=el('span',cls+' fallback');x.innerHTML=svg(a.category==='Игры'?'games':'home');im.replaceWith(x)},{once:true});return im;
 }
 const installation=new Set();
 let appPrompt,confirmedHere=false,requestingPrompt=false;
@@ -653,7 +653,7 @@ async function home(selected=null){
 }
 const audiences=new Map();
 async function audience(code){
- if(code==='GLOBAL'&&!config.staticRankings)return {rows:items,ranks:new Map()};
+ if(code==='GLOBAL'&&!config.staticRankings)return {rows:withWorldwideApps(items,items,code),ranks:new Map()};
  if(!audiences.has(code)){
   const path=config.staticRankings?'/rankings/'+code+'.json?fresh='+Date.now():'/api/v1/rankings/'+code;
   const pending=request(path,{cache:'no-store'}).catch(err=>{audiences.delete(code);throw err});
@@ -663,7 +663,7 @@ async function audience(code){
  const current=new Map(items.map(a=>[a.id,a]));
  const ranks=new Map(entries),rows=entries.map(([id])=>current.get(id)).filter(Boolean);
  if(code==='GLOBAL')rows.push(...items.filter(a=>!ranks.has(a.id)));
- return {rows:withWorldwideApps(rows,items),asOf,ranks};
+ return {rows:withWorldwideApps(rows,items,code),asOf,ranks};
 }
 const regionNames=new Map();
 function countryName(code){
@@ -808,6 +808,7 @@ function product(a){
  if(config.staticRankings)productEvidence(a,description,view,!!(desc||a.provider));
  if(a.provider&&!en&&desc)screen.append(el('small','sub',a.provider));
  if(a.category==='Банки')screen.append(el('p','sub',L('Перед входом проверьте адрес банка в браузере.','Check the bank domain in your browser before signing in.')));
+ if(a.category==='Хостинги')screen.append(el('p','sub',L('Перед входом проверьте официальный адрес в браузере.','Check the official domain in your browser before signing in.')));
  section(L('Похожие приложения','Related apps'),items.filter(r=>r.category===a.category&&r.id!==a.id).slice(0,3));
 }
 async function productEvidence(a,description,token,curated){

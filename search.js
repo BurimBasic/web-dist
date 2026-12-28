@@ -7,7 +7,7 @@ const russian='йцукенгшщзхъфывапролджэячсмитьбю'
 const translit='a b v g d e zh z i y k l m n o p r s t u f h ts ch sh sch - y - e yu ya'.split(' ');
 const latin=s=>s.replace(/[а-я]/g,c=>translit[c.charCodeAt(0)-1072].replace('-',''));
 const synonyms={
- 'Банки':'bank banking финансы платежи', 'Покупки':'shopping shop маркетплейс маркетплейсы магазин магазины товары',
+ 'Банки':'bank banking finance финансы платежи брокер брокеры инвестиции stocks trading broker','Хостинги':'hosting cloud vps server хостинг облако сервер домены', 'Покупки':'shopping shop маркетплейс маркетплейсы магазин магазины товары',
  'Игры':'games play игра', 'ИИ':'ai искусственный интеллект нейросети нейросеть',
  'Связь':'communication общение','Карты':'maps навигация','Видео':'video видео',
  'Образование':'education обучение учёба','Новости':'news пресса','Соцсети':'social социальные сети',
@@ -56,9 +56,15 @@ export const dosGames=rows=>rows.filter(r=>r.category==='Игры'&&r.subcategor
 export const retroGames=rows=>rows.filter(r=>r.category==='Игры'&&['Аркадные автоматы','DOS'].includes(r.subcategory));
 export const retroSections=[['Аркадные автоматы','arcade',arcadeGames],['DOS','dos',dosGames]];
 // Editorial worldwide apps are available in every country, without a fabricated traffic rank.
-export function withWorldwideApps(rows,catalog){
+export function withWorldwideApps(rows,catalog,country='GLOBAL'){
  const seen=new Set(rows.map(a=>a.id));
- return [...rows,...catalog.filter(a=>!seen.has(a.id)&&(a.globalAvailability===true||(a.category==='Игры'&&['Аркадные автоматы','DOS'].includes(a.subcategory))))];
+ const merged=[...rows,...catalog.filter(a=>!seen.has(a.id)&&((country==='GLOBAL'&&a.editorialRegions?.length)||a.globalAvailability===true||a.editorialRegions?.includes(country)||(a.category==='Игры'&&['Аркадные автоматы','DOS'].includes(a.subcategory))))];
+ // Editorial placement affects the category shelf only, not the measured traffic rank.
+ for(const a of merged.filter(a=>a.editorialPriority===1)){
+  const pos=merged.indexOf(a),first=merged.findIndex(r=>r.category===a.category);
+  if(first>=0&&first<pos){merged.splice(pos,1);merged.splice(first,0,a)}
+ }
+ return merged;
 }
 export function lookup(rows,term,category='Все'){
  const scope=category==='Все'?rows:rows.filter(r=>r.category===category);
