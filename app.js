@@ -1,7 +1,7 @@
-import {targetFor,installMode,requestInstall,metric,platformFor,androidInstallPlan,requestCurrentPrompt,androidLaunchTarget,createAndroidFlow} from './install.js?v=e3ba175fa21f9895';
-import {lookup,retroGames,gameSections,gameSectionsFor,gameShelf,withWorldwideApps} from './search.js?v=e3ba175fa21f9895';
-import {en,language as locale,t,pref,setLanguage,copy,local as L,initialCountry,countryLanguage,marketLanguage,foldPreferences,gameCompatibility} from './i18n.js?v=e3ba175fa21f9895';
-import {showStoreQr,showStoreAbout} from './qr.js?v=e3ba175fa21f9895';
+import {targetFor,installMode,requestInstall,metric,platformFor,androidInstallPlan,requestCurrentPrompt,androidLaunchTarget,createAndroidFlow} from './install.js?v=c302e8684899adaa';
+import {lookup,retroGames,gameSections,gameSectionsFor,gameShelf,withWorldwideApps} from './search.js?v=c302e8684899adaa';
+import {en,language as locale,t,pref,setLanguage,copy,local as L,initialCountry,countryLanguage,marketLanguage,foldPreferences,gameCompatibility} from './i18n.js?v=c302e8684899adaa';
+import {showStoreQr,showStoreAbout} from './qr.js?v=c302e8684899adaa';
 const $=s=>document.querySelector(s);
 const screen=$('#screen'),nav=$('nav'),root=document.documentElement;
 let country=initialCountry(pref('region'),navigator.language);
@@ -183,11 +183,11 @@ async function fetchCatalog(){
    if(!r.ok)throw Error('catalog part unavailable');
    const count=Number(r.headers.get('X-NoStore-Catalog-Parts')),version=r.headers.get('X-NoStore-Catalog-Version');
    const bytes=new Uint8Array(await r.arrayBuffer());
-   if(!Number.isInteger(count)||count<1||count>128||!version||bytes.length>10000||!bytes.length)throw Error('invalid catalog part');
+   if(!Number.isInteger(count)||count<1||count>400||!version||bytes.length>10000||!bytes.length)throw Error('invalid catalog part');
    return {count,version,bytes};
   };
   const first=await get(0),parts=[first];
-  for(let i=1;i<first.count;i++)parts.push(await get(i));
+  for(let i=1;i<first.count;i+=4)parts.push(...await Promise.all(Array.from({length:Math.min(4,first.count-i)},(_,n)=>get(i+n))));
   if(parts.some(p=>p.count!==first.count||p.version!==first.version))throw Error('catalog version changed');
   const bytes=new Uint8Array(parts.reduce((n,p)=>n+p.bytes.length,0));
   let offset=0;for(const p of parts){bytes.set(p.bytes,offset);offset+=p.bytes.length}
